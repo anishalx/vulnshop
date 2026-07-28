@@ -1,0 +1,21 @@
+services:
+  vulnshop:
+    build: .
+    container_name: vulnshop
+    ports:
+      - "5000:5000"
+    volumes:
+      - vulnshop-data:/data
+    networks:
+      - app-network
+    restart: unless-stopped
+    environment:
+      - PYTHONUNBUFFERED=1
+
+networks:
+  app-network:
+    external: true
+    name: ${TRACEON_NETWORK:-dynamic-code_app-network}
+
+volumes:
+  vulnshop-data:

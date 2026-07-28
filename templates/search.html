@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "macros.html" import product_card %}
+
+{% block title %}{% if query %}“{{ query }}” — VulnShop{% else %}Shop all — VulnShop{% endif %}{% endblock %}
+
+{% block content %}
+<div class="wrap">
+
+    <section class="section">
+        <p class="eyebrow">Shop floor</p>
+        <div class="section__head">
+            <h2>{% if query %}Results for “{{ query }}”{% else %}Everything on the shelves{% endif %}</h2>
+            <span class="mute mono">{{ products|length }} item{{ '' if products|length == 1 else 's' }}</span>
+        </div>
+
+        <form class="inline-form" method="GET" action="/search" role="search">
+            <label class="sr-only" for="q2">Search products</label>
+            <input id="q2" type="search" name="q" value="{{ query|default('', true) }}" placeholder="Search by name or description">
+            <button class="btn btn--sm" type="submit">Search</button>
+            {% if query %}<a class="btn btn--ghost btn--sm" href="/search">Clear</a>{% endif %}
+        </form>
+
+        <div class="chips">
+            <span class="mute mono" style="align-self: center;">Try:</span>
+            <a class="chip" href="/search?q=shirt">shirt</a>
+            <a class="chip" href="/search?q=mug">mug</a>
+            <a class="chip" href="/search?q=hoodie">hoodie</a>
+            <a class="chip" href="/search?q=x%27+OR+%271%27%3D%271" title="This query is concatenated straight into SQL">x' OR '1'='1</a>
+        </div>
+
+        <div class="lab-note" style="margin: 1.25rem 0 1.75rem;">
+            <div>
+                <strong>Why the last chip works:</strong> <code>q</code> is formatted into the SQL string
+                with no parameter binding, so a quote ends the literal and the rest runs as query logic.
+                Errors from a broken payload come back as a 500 with the trace, like <a href="/boom">/boom</a>.
+            </div>
+        </div>
+
+        {% if products %}
+            <div class="grid grid--products">
+                {% for p in products %}{{ product_card(p) }}{% endfor %}
+            </div>
+        {% else %}
+            <div class="empty">
+                <h3>Nothing matched “{{ query }}”</h3>
+                <p>The shelves only hold {{ total_products }} items, so try a shorter word — <code>mug</code>,
+                   <code>tee</code>, <code>bag</code> — or <a href="/search">show everything</a>.</p>
+            </div>
+        {% endif %}
+    </section>
+
+</div>
+{% endblock %}

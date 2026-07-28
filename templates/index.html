@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "macros.html" import product_card, lab_link %}
+
+{% block title %}VulnShop — merch for people who read the source{% endblock %}
+
+{% block content %}
+<div class="wrap">
+
+    <section class="hero">
+        <div>
+            <p class="eyebrow">Shop floor · open · no code review</p>
+            <h1>Everything here is for sale. <em>Including the flaws.</em></h1>
+            <p class="hero__lede">
+                {{ total_products }} pieces of security merch, sold by a storefront that trusts every
+                input it is handed. The back room has every deliberate defect laid out with a form to
+                reproduce it — no README required.
+            </p>
+            <div class="hero__cta">
+                <a class="btn" href="/search">Browse the shop</a>
+                <a class="btn btn--ghost" href="/sitemap">Open the security lab</a>
+            </div>
+        </div>
+
+        <aside class="receipt" aria-label="What this range stocks">
+            <div class="receipt__head">In stock today</div>
+            <ul>
+                <li><b>Scanner-detectable defects</b><span class="dots"></span><b>11</b></li>
+                <li><span>Manual-only demos</span><span class="dots"></span><b>4</b></li>
+                <li><span>Products on the shelf</span><span class="dots"></span><b>{{ total_products }}</b></li>
+                <li><span>Accounts, passwords in plaintext</span><span class="dots"></span><b>{{ total_users }}</b></li>
+                <li><span>Orders anyone can read</span><span class="dots"></span><b>{{ total_orders }}</b></li>
+            </ul>
+            <div class="receipt__total"><span>Patches shipped</span><span>0</span></div>
+        </aside>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h2>On the shelf</h2>
+            <a class="link" href="/search">See all {{ total_products }} products →</a>
+        </div>
+        <div class="grid grid--products">
+            {% for p in products %}{{ product_card(p) }}{% endfor %}
+        </div>
+    </section>
+
+    <section class="section threshold">
+        <div class="threshold__tape" aria-hidden="true">
+            <span>Back room</span>
+            <div class="band"></div>
+        </div>
+        <div class="section__head">
+            <h2>The security lab</h2>
+            <a class="link" href="/sitemap">Open the lab with working forms →</a>
+        </div>
+        <p class="hero__lede" style="margin-bottom: 1.25rem;">
+            Each card is a real weakness in this app, reachable from the URL shown. Nothing here is
+            simulated — the shop genuinely runs the input you give it.
+        </p>
+        <div class="grid grid--lab">
+            {% for entry in lab_entries %}{{ lab_link(entry) }}{% endfor %}
+        </div>
+        <div class="lab-note" style="margin-top: 1.25rem;">
+            <div>
+                <strong>Sign in with <code>admin</code> / <code>admin123</code></strong> — the same
+                credentials sitting in <a href="/.env">/.env</a> and stored unhashed in the users table.
+                Placing an order gives you a receipt at <code>/api/orders/&lt;id&gt;</code>, which never
+                checks whose order it is.
+            </div>
+        </div>
+    </section>
+
+</div>
+{% endblock %}

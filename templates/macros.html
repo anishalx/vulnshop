@@ -1,0 +1,27 @@
+{# Shared building blocks: a shelf item, and a back-room label. #}
+
+{% macro product_card(p) %}
+<a class="prod" href="/product/{{ p.id }}">
+    <div class="prod__art art art-{{ p.id % 6 }}" aria-hidden="true"></div>
+    <div class="prod__body">
+        <span class="prod__sku">VS-{{ '%03d'|format(p.id) }}</span>
+        <span class="prod__name">{{ p.name }}</span>
+        <span class="prod__desc">{{ p.description }}</span>
+        <span class="prod__foot">
+            <span class="prod__price">${{ '%.2f'|format(p.price) }}</span>
+            <span class="prod__go">View →</span>
+        </span>
+    </div>
+</a>
+{% endmacro %}
+
+{% macro lab_link(entry) %}
+<div class="lab-card">
+    <div class="lab-card__top">
+        <span class="badge badge--{{ entry.method|lower }}">{{ entry.method }}</span>
+        <h3>{{ entry.title }}</h3>
+    </div>
+    <p class="lab-card__what">{{ entry.what }}</p>
+    <a class="lab-card__path" href="{{ entry.path }}">{{ entry.path }}</a>
+</div>
+{% endmacro %}

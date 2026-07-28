@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Back office — VulnShop{% endblock %}
+
+{% block content %}
+<div class="wrap">
+    <section class="section">
+        <p class="eyebrow">Staff area · no sign-in required</p>
+        <div class="section__head">
+            <h2>Back office</h2>
+            <a class="link" href="/sitemap">Security lab →</a>
+        </div>
+
+        <div class="alert alert--warn">
+            <h3>This page has no access control</h3>
+            <p>Anyone who knows the path gets the full customer list. It is also the first thing
+               <code>robots.txt</code> points at.</p>
+        </div>
+
+        <dl class="grid grid--stats" style="margin: 0 0 2rem;">
+            <div class="stat"><dt>Customers</dt><dd>{{ stats.users }}</dd></div>
+            <div class="stat"><dt>Products</dt><dd>{{ stats.products }}</dd></div>
+            <div class="stat"><dt>Orders</dt><dd>{{ stats.orders }}</dd></div>
+            <div class="stat"><dt>Revenue</dt><dd>${{ '%.2f'|format(stats.revenue) }}</dd></div>
+        </dl>
+
+        <h3 style="margin-bottom: .75rem;">Customers</h3>
+        <div class="tablewrap" style="margin-bottom: 2rem;">
+            <table class="data">
+                <thead>
+                    <tr><th>ID</th><th>Username</th><th>Email</th><th>Role</th></tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td><span class="id">{{ u.id }}</span></td>
+                        <td>{{ u.username }}</td>
+                        <td class="mono">{{ u.email }}</td>
+                        <td>{% if u.is_admin %}<span class="badge badge--admin">admin</span>{% else %}<span class="badge">customer</span>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <h3 style="margin-bottom: .75rem;">Recent orders</h3>
+        {% if orders %}
+        <div class="tablewrap">
+            <table class="data">
+                <thead>
+                    <tr><th>Order</th><th>Customer</th><th>Item</th><th class="num">Qty</th><th class="num">Total</th><th>Receipt</th></tr>
+                </thead>
+                <tbody>
+                    {% for o in orders %}
+                    <tr>
+                        <td><span class="id">#{{ o.id }}</span></td>
+                        <td>{{ o.username }}</td>
+                        <td><a href="/product/{{ o.product_id }}">{{ o.product_name }}</a></td>
+                        <td class="num">{{ o.quantity }}</td>
+                        <td class="num">${{ '%.2f'|format(o.total) }}</td>
+                        <td><a class="mono" href="/api/orders/{{ o.id }}">/api/orders/{{ o.id }}</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty"><h3>No orders yet</h3><p>Sign in and place one from any product page.</p></div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

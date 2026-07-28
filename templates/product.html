@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} — VulnShop{% endblock %}
+
+{% block content %}
+<div class="wrap">
+    <section class="pdp">
+        <div>
+            <div class="pdp__art art art-{{ product.id % 6 }}">
+                <div class="sticker" aria-hidden="true">
+                    <b>${{ '%.2f'|format(product.price) }}</b>
+                    <small>each</small>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <p class="pdp__crumbs"><a href="/search">Shop</a> / <span class="mono">VS-{{ '%03d'|format(product.id) }}</span></p>
+            <h1 style="font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.3rem);">{{ product.name }}</h1>
+            <p class="pdp__price">${{ '%.2f'|format(product.price) }}</p>
+            <p class="pdp__stock">In stock — ships when you least expect it</p>
+            <p style="margin-top: 1rem;">{{ product.description }}</p>
+
+            {% if session.username %}
+                <form class="buy" method="POST" action="/buy">
+                    <input type="hidden" name="product_id" value="{{ product.id }}">
+                    <div class="field" style="margin: 0; max-width: 7rem;">
+                        <label for="quantity">Quantity</label>
+                        <select id="quantity" name="quantity">
+                            {% for n in range(1, 6) %}<option value="{{ n }}">{{ n }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <button class="btn btn--accent" type="submit">Place order</button>
+                </form>
+                <p class="buy__total">Billed to {{ session.username }}. No payment is taken — orders exist so the receipt API has something to leak.</p>
+            {% else %}
+                <div class="buy">
+                    <a class="btn" href="/login">Sign in to order</a>
+                    <a class="btn btn--ghost" href="/search">Keep browsing</a>
+                </div>
+                <p class="buy__total">Use <code>admin</code> / <code>admin123</code>, or any account from the <a href="/admin">back office</a>.</p>
+            {% endif %}
+
+            <div class="lab-note" style="margin-top: 1.75rem;">
+                <div>
+                    <strong>Lab note:</strong> product ids are sequential and unguarded, so
+                    <code>/product/1</code> through <code>/product/{{ total_products }}</code> all resolve.
+                    Order receipts behave the same way — see <a href="/api/orders/1">/api/orders/1</a>.
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

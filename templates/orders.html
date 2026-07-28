@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Your orders — VulnShop{% endblock %}
+
+{% block content %}
+<div class="wrap">
+    <section class="section">
+        <p class="eyebrow">Signed in as {{ session.username }}</p>
+        <div class="section__head">
+            <h2>Your orders</h2>
+            <a class="link" href="/search">Buy something else →</a>
+        </div>
+
+        {% if placed %}
+        <div class="alert alert--ok">
+            <h3>Order #{{ placed }} placed</h3>
+            <p>Receipt: <a href="/api/orders/{{ placed }}">/api/orders/{{ placed }}</a></p>
+        </div>
+        {% endif %}
+
+        {% if orders %}
+        <div class="tablewrap">
+            <table class="data">
+                <thead>
+                    <tr>
+                        <th>Order</th>
+                        <th>Item</th>
+                        <th class="num">Qty</th>
+                        <th class="num">Total</th>
+                        <th>Placed</th>
+                        <th>Receipt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for o in orders %}
+                    <tr>
+                        <td><span class="id">#{{ o.id }}</span></td>
+                        <td><a href="/product/{{ o.product_id }}">{{ o.product_name }}</a></td>
+                        <td class="num">{{ o.quantity }}</td>
+                        <td class="num">${{ '%.2f'|format(o.total) }}</td>
+                        <td class="mono mute">{{ o.created_at }}</td>
+                        <td><a class="mono" href="/api/orders/{{ o.id }}">View JSON</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="lab-note" style="margin-top: 1.25rem;">
+            <div>
+                <strong>Lab note (IDOR):</strong> change the id in any receipt link and you get someone
+                else's order — the endpoint looks up by id only and never compares it to your session.
+                Try <a href="/api/orders/1">/api/orders/1</a>, <a href="/api/orders/2">/api/orders/2</a>,
+                <a href="/api/orders/3">/api/orders/3</a>.
+            </div>
+        </div>
+        {% else %}
+        <div class="empty">
+            <h3>No orders yet</h3>
+            <p>Pick something off the shelf and place an order — you'll get a receipt id that the
+               API hands to anyone who asks for it.</p>
+            <p><a class="btn" href="/search">Browse the shop</a></p>
+        </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

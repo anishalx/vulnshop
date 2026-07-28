@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Sign in — VulnShop{% endblock %}
+
+{% block content %}
+<div class="wrap">
+    <section class="section">
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start;">
+
+            <div class="card">
+                <p class="eyebrow">Customer account</p>
+                <h2 style="margin-bottom: .75rem;">Sign in</h2>
+
+                {% if error %}
+                <div class="alert alert--bad" role="alert">
+                    <h3>{{ error }}</h3>
+                    <p>Usernames and passwords are listed to the right — nothing here is a secret.</p>
+                </div>
+                {% endif %}
+
+                <form method="POST" action="/login">
+                    <div class="field">
+                        <label for="username">Username</label>
+                        <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+                    </div>
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <input id="password" name="password" type="password" autocomplete="current-password" required>
+                    </div>
+                    <button class="btn btn--block" type="submit">Sign in</button>
+                </form>
+
+                <div class="chips" data-fill>
+                    <span class="mute mono" style="align-self: center;">Fill:</span>
+                    <button type="button" class="chip" data-user="admin" data-pass="admin123">admin</button>
+                    <button type="button" class="chip" data-user="alice" data-pass="alice123">alice</button>
+                    <button type="button" class="chip" data-user="bob" data-pass="bob123">bob</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <p class="eyebrow">Demo accounts</p>
+                <h2 style="margin-bottom: .75rem;">All five, in the clear</h2>
+                <div class="tablewrap" style="box-shadow: none;">
+                    <table class="data">
+                        <thead><tr><th>Username</th><th>Password</th><th>Role</th></tr></thead>
+                        <tbody>
+                            <tr><td class="mono">admin</td><td class="mono">admin123</td><td><span class="badge badge--admin">admin</span></td></tr>
+                            <tr><td class="mono">alice</td><td class="mono">alice123</td><td><span class="badge">customer</span></td></tr>
+                            <tr><td class="mono">bob</td><td class="mono">bob123</td><td><span class="badge">customer</span></td></tr>
+                            <tr><td class="mono">charlie</td><td class="mono">charlie123</td><td><span class="badge">customer</span></td></tr>
+                            <tr><td class="mono">diana</td><td class="mono">diana123</td><td><span class="badge">customer</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="lab-note" style="margin-top: 1.25rem;">
+                    <div>
+                        <strong>Lab note:</strong> passwords are stored and compared as plaintext, the
+                        session cookie ships without <code>Secure</code>, <code>HttpOnly</code> or
+                        <code>SameSite</code>, and the signing key is the one printed in
+                        <a href="/.env">/.env</a> — so the cookie can be forged offline.
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+</div>
+
+<script>
+    document.querySelectorAll('[data-fill] .chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+            document.getElementById('username').value = chip.dataset.user;
+            document.getElementById('password').value = chip.dataset.pass;
+            document.getElementById('password').focus();
+        });
+    });
+</script>
+{% endblock %}

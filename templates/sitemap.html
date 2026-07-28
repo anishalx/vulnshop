@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+
+{% block title %}Security lab — VulnShop{% endblock %}
+
+{% block content %}
+<div class="wrap">
+
+    <section class="section">
+        <div class="threshold__tape" aria-hidden="true">
+            <span>Back room</span>
+            <div class="band"></div>
+        </div>
+
+        <p class="eyebrow">Security lab</p>
+        <h1>15 vulnerabilities · indexed and runnable</h1>
+        <p class="lede">
+            Click any link to see the vulnerable endpoint. Use the forms below to fire a payload — responses come back on the same page.
+        </p>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">Web vulnerabilities (11 auto-detected by scanners)</h3>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <!-- SQL Injection -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>SQL Injection</h3>
+                </div>
+                <p class="lab-card__what">
+                    The search <code>q</code> parameter is concatenated directly into the SQL query with no parameter binding. A quote ends the string literal.
+                </p>
+                <a class="lab-card__path" href="/search?q=shirt">/search?q=shirt</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="sqli">Payload</label>
+                    <input id="sqli" type="text" value="x' OR '1'='1" placeholder="Try: x' OR '1'='1">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/search?q=' + encodeURIComponent(document.getElementById('sqli').value))">Fire</button>
+                </form>
+            </article>
+
+            <!-- XSS + SSTI -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Reflected XSS + SSTI</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>name</code> parameter on <code>/greet</code> is rendered as template source, so both HTML and Jinja2 expressions execute.
+                </p>
+                <a class="lab-card__path" href="/greet?name=guest">/greet?name=guest</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="ssti">Payload</label>
+                    <input id="ssti" type="text" value="&#123;&#123;7*7&#125;&#125;" placeholder="Try template expression">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/greet?name=' + encodeURIComponent(document.getElementById('ssti').value))">Fire</button>
+                </form>
+            </article>
+
+            <!-- Command Injection -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Command Injection</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>host</code> parameter is passed to <code>sh -c "ping -c 3 {host}"</code> without escaping. Semicolons and pipes run arbitrary commands.
+                </p>
+                <a class="lab-card__path" href="/api/ping?host=127.0.0.1">/api/ping?host=127.0.0.1</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="cmd">Payload</label>
+                    <input id="cmd" type="text" value="127.0.0.1;id" placeholder="Try: 127.0.0.1;id">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/ping?host=' + encodeURIComponent(document.getElementById('cmd').value))">Fire</button>
+                </form>
+            </article>
+
+            <!-- Path Traversal -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Path Traversal</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>file</code> parameter is joined to <code>/app/files/</code> with no check for <code>..</code> sequences. Read any accessible file.
+                </p>
+                <a class="lab-card__path" href="/download?file=readme.txt">/download?file=readme.txt</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="path">Payload</label>
+                    <input id="path" type="text" value="../../etc/passwd" placeholder="Try: ../../etc/passwd">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/download?file=' + encodeURIComponent(document.getElementById('path').value))">Fire</button>
+                </form>
+            </article>
+
+            <!-- Open Redirect -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Open Redirect</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>url</code> parameter is passed to Flask's <code>redirect()</code> with no validation. External URLs work just as well.
+                </p>
+                <a class="lab-card__path" href="/redirect?url=/">/redirect?url=/</a>
+                <form class="inline-form">
+                    <label class="sr-only" for="redir">URL</label>
+                    <input id="redir" type="text" value="https://example.com" placeholder="Try: https://example.com">
+                    <button class="btn btn--sm" type="button" onclick="window.location.href = '/redirect?url=' + encodeURIComponent(document.getElementById('redir').value)">Fire</button>
+                </form>
+            </article>
+
+            <!-- XXE -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>XXE (XML External Entity)</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/import</code> endpoint parses XML with <code>resolve_entities=True</code>, allowing entity expansion and file disclosure.
+                </p>
+                <a class="lab-card__path" href="/sitemap">/api/import (POST)</a>
+                <form method="POST" action="/api/import" target="_blank" style="display: flex; flex-direction: column; gap: .4rem;">
+                    <textarea style="font-size: .75rem; font-family: var(--font-mono); min-height: 5rem; padding: .5rem;" name="xml">&lt;?xml version="1.0"?&gt;
+&lt;!DOCTYPE foo [&lt;!ENTITY xxe SYSTEM "file:///etc/passwd"&gt;]&gt;
+&lt;root&gt;&amp;xxe;&lt;/root&gt;</textarea>
+                    <button class="btn btn--sm" type="submit">Fire</button>
+                </form>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">Data exposure (4 real but unguarded)</h3>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <!-- IDOR -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>IDOR (Insecure Direct Object Reference)</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/orders/{id}</code> returns any order by id alone, never checking if you own it. Try any integer: 1, 2, 3, 10, 100.
+                </p>
+                <a class="lab-card__path" href="/api/orders/1">/api/orders/1</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="idor">Order ID</label>
+                    <input id="idor" type="number" value="1" min="1" style="width: 5rem;">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/orders/' + document.getElementById('idor').value)">View</button>
+                </form>
+            </article>
+
+            <!-- Unauthenticated Admin -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Unauthenticated Admin Panel</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/admin</code> requires no login and dumps the full user and order table. It is also listed in <code>robots.txt</code> under Disallow as a hint.
+                </p>
+                <a class="btn" href="/admin">Open panel</a>
+            </article>
+
+            <!-- Exposed Files -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Exposed Secrets &amp; Backups</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/.env</code> and <code>/backup.zip</code> are routed endpoints that serve fake secrets. Real apps expose these accidentally.
+                </p>
+                <div style="display: flex; gap: .5rem; flex-wrap: wrap;">
+                    <a class="btn btn--sm" href="/.env">/.env</a>
+                    <a class="btn btn--sm" href="/backup.zip">/backup.zip</a>
+                </div>
+            </article>
+
+            <!-- Stack Trace Disclosure -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Stack Trace Disclosure</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/boom</code> raises an error and renders the full Python traceback as HTML. Production code leaks these in 500 responses.
+                </p>
+                <a class="btn" href="/boom">Trigger error</a>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">Configuration issues (4 found by reading the code)</h3>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <article class="lab-card lab-card--quiet">
+                <div class="lab-card__top">
+                    <span class="badge">SAST / Code Review</span>
+                    <h3>Plaintext Passwords</h3>
+                </div>
+                <p class="lab-card__what">
+                    User passwords are stored and compared as plaintext in the database. No hashing, no salt.
+                    See <code>app.py</code> login route and the users table schema.
+                </p>
+            </article>
+
+            <article class="lab-card lab-card--quiet">
+                <div class="lab-card__top">
+                    <span class="badge">SAST / Code Review</span>
+                    <h3>Hardcoded Secrets</h3>
+                </div>
+                <p class="lab-card__what">
+                    The Flask session signing key is a hardcoded string in <code>app.py</code> and also printed in <code>/.env</code>.
+                    Real session cookies can be forged offline.
+                </p>
+            </article>
+
+            <article class="lab-card lab-card--quiet">
+                <div class="lab-card__top">
+                    <span class="badge">SAST / Code Review</span>
+                    <h3>Insecure Session Cookie</h3>
+                </div>
+                <p class="lab-card__what">
+                    The session cookie is set with no <code>Secure</code>, <code>HttpOnly</code>, or <code>SameSite</code> flags.
+                    It is sent over HTTP and readable from JavaScript.
+                </p>
+            </article>
+
+            <article class="lab-card lab-card--quiet">
+                <div class="lab-card__top">
+                    <span class="badge">SAST / Code Review</span>
+                    <h3>Missing Security Headers</h3>
+                </div>
+                <p class="lab-card__what">
+                    No response includes <code>X-Frame-Options</code>, <code>X-Content-Type-Options</code>, <code>Content-Security-Policy</code>,
+                    or <code>Strict-Transport-Security</code>. Scanners flag all of them.
+                </p>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section" style="margin-top: 3.5rem; padding-top: 2rem; border-top: 1px solid var(--line);">
+        <p class="mute">
+            <strong>Safe to exploit:</strong> VulnShop binds to <code>127.0.0.1:5000</code> only and is meant to stay in Docker.
+            Tear down with <code>docker-compose down -v</code> when done.
+            All passwords and secrets shown here are intentional; changing them would break the demo.
+        </p>
+    </section>
+
+</div>
+{% endblock %}
