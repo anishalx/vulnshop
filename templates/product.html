@@ -6,7 +6,11 @@
 <div class="wrap">
     <section class="pdp">
         <div>
+            {% set img_url = product.image_url if product.image_url is defined and product.image_url else (product_images[product.id] if product_images and product.id in product_images else '') %}
             <div class="pdp__art art art-{{ product.id % 6 }}">
+                {% if img_url %}
+                <img class="pdp__img" src="{{ img_url }}" alt="{{ product.name }}">
+                {% endif %}
                 <div class="sticker" aria-hidden="true">
                     <b>${{ '%.2f'|format(product.price) }}</b>
                     <small>each</small>

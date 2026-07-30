@@ -38,7 +38,8 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             description TEXT,
-            price REAL NOT NULL
+            price REAL NOT NULL,
+            image_url TEXT
         );
         CREATE TABLE IF NOT EXISTS orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,18 +52,47 @@ def init_db():
             FOREIGN KEY (product_id) REFERENCES products(id)
         );
     """)
+
+    try:
+        conn.execute('ALTER TABLE products ADD COLUMN image_url TEXT')
+    except sqlite3.OperationalError:
+        pass
+
+    try:
+        for pid, url in PRODUCT_IMAGES.items():
+            conn.execute('UPDATE products SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = "")', (url, pid))
+    except Exception:
+        pass
+
     conn.commit()
     conn.close()
 
 
+PRODUCT_IMAGES = {
+    1: 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600&auto=format&fit=crop&q=80',
+    2: 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=600&auto=format&fit=crop&q=80',
+    3: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600&auto=format&fit=crop&q=80',
+    4: 'https://images.unsplash.com/photo-1572375992501-4b0892d50c69?w=600&auto=format&fit=crop&q=80',
+    5: 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=600&auto=format&fit=crop&q=80',
+    6: 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=600&auto=format&fit=crop&q=80',
+    7: 'https://images.unsplash.com/photo-1614064641938-3bbee52942c7?w=600&auto=format&fit=crop&q=80',
+    8: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80',
+    9: 'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?w=600&auto=format&fit=crop&q=80',
+    10: 'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=600&auto=format&fit=crop&q=80',
+    11: 'https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=600&auto=format&fit=crop&q=80',
+    12: 'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=600&auto=format&fit=crop&q=80',
+}
+
+
 @app.context_processor
 def inject_stats():
-    """Make counts available to all templates."""
+    """Make counts and product images available to all templates."""
     conn = get_db()
     stats = {
         'total_products': conn.execute('SELECT COUNT(*) as c FROM products').fetchone()['c'],
         'total_users': conn.execute('SELECT COUNT(*) as c FROM users').fetchone()['c'],
         'total_orders': conn.execute('SELECT COUNT(*) as c FROM orders').fetchone()['c'],
+        'product_images': PRODUCT_IMAGES,
     }
     conn.close()
     return stats

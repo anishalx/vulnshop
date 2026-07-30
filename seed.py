@@ -21,7 +21,8 @@ def seed():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
             description TEXT,
-            price REAL NOT NULL
+            price REAL NOT NULL,
+            image_url TEXT
         );
         CREATE TABLE IF NOT EXISTS orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -52,21 +53,21 @@ def seed():
     )
 
     products = [
-        ('VulnShop T-Shirt', 'Classic cotton tee with VulnShop logo', 19.99),
-        ('Hacker Hoodie', 'Comfortable hoodie for late-night coding', 44.99),
-        ('SQL Injection Mug', 'Ceramic mug with classic payload', 12.99),
-        ('XSS Sticker Pack', '5 vinyl stickers for your laptop', 7.99),
-        ('Buffer Overflow Beanie', 'Keeps your stack warm', 22.99),
-        ('RCE Tote Bag', 'Carry your exploits in style', 15.99),
-        ('IDOR Keychain', 'Access any order with this key', 5.99),
-        ('XXE XML Parser', 'Parses external entities for you', 29.99),
-        ('Path Traversal Socks', 'Step up the directory tree', 9.99),
-        ('Open Redirect Hat', 'Redirects compliments to your face', 17.99),
-        ('Admin Panel Pin', 'Enamel pin for unauthorized access', 6.99),
-        ('Stack Trace Tee', 'Wear your errors proudly', 21.99),
+        ('VulnShop T-Shirt', 'Classic cotton tee with VulnShop logo', 19.99, 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=600&auto=format&fit=crop&q=80'),
+        ('Hacker Hoodie', 'Comfortable hoodie for late-night coding', 44.99, 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=600&auto=format&fit=crop&q=80'),
+        ('SQL Injection Mug', 'Ceramic mug with classic payload', 12.99, 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=600&auto=format&fit=crop&q=80'),
+        ('XSS Sticker Pack', '5 vinyl stickers for your laptop', 7.99, 'https://images.unsplash.com/photo-1572375992501-4b0892d50c69?w=600&auto=format&fit=crop&q=80'),
+        ('Buffer Overflow Beanie', 'Keeps your stack warm', 22.99, 'https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=600&auto=format&fit=crop&q=80'),
+        ('RCE Tote Bag', 'Carry your exploits in style', 15.99, 'https://images.unsplash.com/photo-1544816155-12df9643f363?w=600&auto=format&fit=crop&q=80'),
+        ('IDOR Keychain', 'Access any order with this key', 5.99, 'https://images.unsplash.com/photo-1614064641938-3bbee52942c7?w=600&auto=format&fit=crop&q=80'),
+        ('XXE XML Parser', 'Parses external entities for you', 29.99, 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80'),
+        ('Path Traversal Socks', 'Step up the directory tree', 9.99, 'https://images.unsplash.com/photo-1586350977771-b3b0abd50c82?w=600&auto=format&fit=crop&q=80'),
+        ('Open Redirect Hat', 'Redirects compliments to your face', 17.99, 'https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=600&auto=format&fit=crop&q=80'),
+        ('Admin Panel Pin', 'Enamel pin for unauthorized access', 6.99, 'https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=600&auto=format&fit=crop&q=80'),
+        ('Stack Trace Tee', 'Wear your errors proudly', 21.99, 'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=600&auto=format&fit=crop&q=80'),
     ]
     conn.executemany(
-        'INSERT INTO products (name, description, price) VALUES (?, ?, ?)',
+        'INSERT INTO products (name, description, price, image_url) VALUES (?, ?, ?, ?)',
         products
     )
 

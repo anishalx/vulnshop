@@ -375,7 +375,9 @@ main { display: block; padding-bottom: 2.5rem; }
   border-color: color-mix(in srgb, var(--brand) 40%, var(--line));
 }
 .prod:focus-visible { outline-offset: 3px; }
-.prod__art { aspect-ratio: 5 / 4; border-bottom: 1px solid var(--line); }
+.prod__art { aspect-ratio: 5 / 4; border-bottom: 1px solid var(--line); overflow: hidden; position: relative; }
+.prod__img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .3s ease; }
+.prod:hover .prod__img { transform: scale(1.05); }
 .prod__body { padding: .9rem 1rem 1.1rem; display: flex; flex-direction: column; gap: .3rem; flex: 1 1 auto; }
 .prod__sku {
   font-family: var(--font-mono); font-size: .6875rem;
@@ -387,7 +389,7 @@ main { display: block; padding-bottom: 2.5rem; }
 .prod__price { font-family: var(--font-mono); font-weight: 700; font-size: 1rem; }
 .prod__go { font-size: .8125rem; font-weight: 700; color: var(--brand); }
 
-/* shelf art — deterministic per product id, no image files */
+/* shelf art — deterministic per product id */
 .art {
   background-color: var(--art-bg);
   background-image: var(--art-img);
@@ -406,7 +408,8 @@ main { display: block; padding-bottom: 2.5rem; }
 
 .pdp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; padding-top: 2.5rem; }
 @media (max-width: 860px) { .pdp { grid-template-columns: 1fr; gap: 1.75rem; } }
-.pdp__art { aspect-ratio: 1 / 1; border: 1px solid var(--line); border-radius: var(--r-lg); position: relative; }
+.pdp__art { aspect-ratio: 1 / 1; border: 1px solid var(--line); border-radius: var(--r-lg); position: relative; overflow: hidden; }
+.pdp__img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* the one flourish: a real price sticker, stuck on slightly crooked */
 .sticker {
