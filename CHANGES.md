@@ -69,8 +69,10 @@ Browse the shop floor (products, search, login, orders), then hit **Security Lab
 ### Teardown
 
 ```bash
-docker compose down -v
+docker compose down
 ```
+
+No `-v` needed — the DB re-seeds fresh on every container start.
 
 ---
 

@@ -157,7 +157,7 @@ Container: `vulnshop` running on `127.0.0.1:5000`
 ### Build
 ```bash
 cd /home/cystar/analyser/vulnshop
-docker-compose down -v
+docker-compose down
 docker-compose up -d --build
 ```
 
@@ -169,8 +169,10 @@ open http://127.0.0.1:5000
 
 ### Cleanup
 ```bash
-docker-compose down -v
+docker-compose down
 ```
+
+No volume to remove — the DB re-seeds fresh on every container start.
 
 ---
 

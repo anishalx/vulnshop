@@ -2,7 +2,7 @@
 
 > **Target:** [http://vulnshop:5000](http://vulnshop:5000) (or [http://127.0.0.1:5000](http://127.0.0.1:5000))
 >
-> ⚠️ This app has **real** vulnerabilities including RCE. Keep it on loopback (`127.0.0.1`). Never expose to the internet. Tear down after: `docker compose down -v`.
+> ⚠️ This app has **real** vulnerabilities including RCE. Keep it on loopback (`127.0.0.1`). Never expose to the internet. In production it must sit behind a reverse proxy with TLS. The database reseeds fresh on every container start.
 
 ## Setup
 
@@ -308,10 +308,11 @@ Discuss or journal your answers:
 
 ```bash
 cd /home/cystar/analyser/vulnshop
-docker compose down -v
+docker compose down
+docker compose up -d
 ```
 
-This removes the container and the SQLite database volume.
+The app re-seeds a fresh database on every container start. To reset the lab for the next tester: `docker restart vulnshop`.
 
 ---
 

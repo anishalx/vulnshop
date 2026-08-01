@@ -230,4 +230,4 @@ When asked "If you could fix only 3 to close the most risk", the best answers ar
 | XXE returns parsing error | Missing Content-Type header | Add `-H "Content-Type: application/xml"` |
 | Container won't start | Port conflict | Check if another service is on port 5000: `lsof -i :5000` |
 | Can't access from another machine | Port bound to 127.0.0.1 | Change docker-compose.yml to `"5000:5000"` — but only in isolated lab network |
-| Seeded data missing | Volume persisted from previous run | Run `docker compose down -v` to delete the volume, then `up -d`
+| Seeded data missing | Old image without `entrypoint.sh` | Rebuild: `docker-compose up -d --build` (seeding is automatic on every start — no volume exists) |

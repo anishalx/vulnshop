@@ -78,7 +78,7 @@ ls -lh ENHANCEMENT*.md TESTING_NEW*.md BEFORE_AFTER*.md
 ### 2. Build & Test VulnShop
 ```bash
 # Rebuild with new dependencies
-docker-compose down -v
+docker-compose down
 docker-compose up -d
 
 # Verify it's running
@@ -340,7 +340,7 @@ A: No, it only adds new endpoints. Existing endpoints unchanged except for new h
 ### If You Get Errors
 1. Check Docker logs: `docker logs vulnshop`
 2. Verify dependencies: `docker exec vulnshop pip list | grep -E 'PyJWT|requests'`
-3. Rebuild: `docker-compose down -v && docker-compose up -d`
+3. Rebuild: `docker-compose down && docker-compose up -d`
 
 ### If TraceON Doesn't Find All Findings
 1. Ensure TraceON modules enabled: DAST, SQLMap, Dalfox, Wapiti, Nuclei

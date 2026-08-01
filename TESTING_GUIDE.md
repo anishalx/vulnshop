@@ -13,11 +13,11 @@ cd /home/cystar/analyser/vulnshop
 docker-compose up -d --build
 
 # If running stale code, rebuild:
-docker-compose down -v
+docker-compose down
 docker-compose up -d --build
 
 # Stop when done:
-docker-compose down -v
+docker-compose down
 ```
 
 Open **http://127.0.0.1:5000** in a browser.
@@ -198,9 +198,9 @@ The app is designed to be found and tested by tools like ZAP, Nikto, and Nuclei:
 | Issue | Fix |
 |-------|-----|
 | Container won't start | `docker logs vulnshop` to see the error |
-| CSS not loading | Rebuild: `docker-compose down -v && docker-compose up -d --build` |
+| CSS not loading | Rebuild: `docker-compose down && docker-compose up -d --build` |
 | Port 5000 already in use | `docker-compose down && kill $(lsof -t -i:5000) && docker-compose up -d` |
-| Database errors | `docker-compose down -v` (clears the persistent volume) |
+| Database errors | `docker restart vulnshop` (re-seeds a fresh DB on every start) |
 | Page 500 errors | Check `/boom` to see a real 500 response; others should all be 200 |
 
 ---
