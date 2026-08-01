@@ -1,30 +1,79 @@
 # VulnShop — Deliberately Vulnerable Target for TraceON
 
-> ⚠️ **SAFETY FIRST** — This app contains **real RCE** (command injection + SSTI). It binds to `127.0.0.1:5000` only. **Never expose to the internet.** Tear down after the workshop: `docker compose down -v`.
+> ⚠️ **SAFETY FIRST** — This app contains **real RCE** (command injection + SSTI). It binds to `127.0.0.1:5000` only. **Never expose to the internet without a reverse proxy.** The database is re-seeded fresh on every container start, so every tester gets a clean lab.
 
 ---
 
-## Quick Start
+## Quick Start (Local)
 
 ```bash
-# 1. Confirm TraceON network name (default: dynamic-code_app-network)
-docker network ls | grep app-network
-
-# 2. If different, export it:
-# export TRACEON_NETWORK=your-network-name
-
-# 3. Start VulnShop
 cd /home/cystar/analyser/vulnshop
 docker compose up -d
 
-# 4. Verify health
+# Verify health
 curl -fsS http://127.0.0.1:5000/health
 ```
+
+> Note: `docker compose` requires the Compose plugin; on older hosts use `docker-compose`.
+
+## Fresh Lab State
+
+Every time the container (re)starts, `entrypoint.sh`:
+1. Deletes `/data/vulnshop.db`
+2. Re-seeds users, products, and orders from `seed.py`
+3. Starts the Flask app
+
+So there is **no persistent volume** — any tester's modifications (registrations, uploaded files, XSS comments) are wiped on restart. To reset the lab: `docker restart vulnshop`. No `down -v` needed.
+
+## Production Deployment (Dokploy / VPS with domain)
+
+The compose file is Dokploy-ready. The app binds `127.0.0.1:5000` and expects the Dokploy reverse proxy (Caddy/Traefik) in front, terminating TLS and forwarding to `vulnshop:5000` (or `127.0.0.1:5000`).
+
+### Option A — Dokploy Compose App (recommended)
+
+1. In Dokploy, create a **Compose application** pointing at this repo (`main` branch).
+2. Paste `docker-compose.yml` as the compose file.
+3. Under **Advanced**, attach the app to the **Dokploy network** so the proxy can resolve `http://vulnshop:5000`:
+   ```yaml
+   networks:
+     default:
+       name: dokploy-network
+       external: true
+   ```
+4. Add your **domain** (e.g. `vulnshop.yourlab.com`) and enable HTTPS.
+5. Set the proxy forward URL to `http://vulnshop:5000`.
+6. Deploy. Wait for health check to pass (green).
+
+### Option B — Any VPS with a reverse proxy
+
+```bash
+# nginx site config example
+server {
+    listen 80;
+    server_name vulnshop.yourlab.com;
+    location / {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_set_header Host $host;
+        proxy_read_timeout 60s;
+    }
+}
+```
+
+Then `docker compose up -d` on the server and point DNS at it. TLS via certbot/Let's Encrypt.
+
+### Security notes for production
+
+- Set `SECRET_KEY` in the compose `environment:` block to a random value.
+- Do **not** open port 5000 to the internet — only the proxy talks to it.
+- The app is intentionally full of RCE and data exposure. Keep it on a disposable VPS, not a production box.
+
+---
 
 ## Target URL for TraceON
 
 ```
-http://vulnshop:5000
+http://vulnshop:5000          # inside the Docker network (local demo)
+https://vulnshop.yourlab.com  # production (behind the proxy)
 ```
 
 Paste this into TraceON's **Target URL** field when creating a scan/project.
@@ -130,10 +179,10 @@ ZAP's standard spider (AJAX spider off by default) follows these links and fuzze
 ## Teardown
 
 ```bash
-docker compose down -v
+docker compose down
 ```
 
-The `-v` removes the SQLite volume (`vulnshop-data`).
+State is wiped on restart by design — no `-v` needed. To remove the image too: `docker compose down --rmi all`.
 
 ---
 
@@ -149,10 +198,10 @@ The `-v` removes the SQLite volume (`vulnshop-data`).
 └──────────────┴──────────────┴──────────────┴────────────────┘
 ```
 
-- VulnShop joins the **existing** TraceON network (`dynamic-code_app-network`) via external compose
-- TraceON scans `http://vulnshop:5000` — resolves inside the shared network
-- Port `127.0.0.1:5000` on host for local browsing only
-- No changes to production `docker-compose.yml`, `Dockerfile`, or `.gitignore`
+- Local demo: VulnShop joins the **existing** TraceON network so ZAP can resolve `http://vulnshop:5000`
+- Production: Dokploy proxy terminates TLS at the domain and forwards to `127.0.0.1:5000`
+- Port `127.0.0.1:5000` on host for local browsing / proxy forwarding only
+- No persistent data — every restart re-seeds a clean lab
 
 ---
 
@@ -162,14 +211,24 @@ The `-v` removes the SQLite volume (`vulnshop-data`).
 /home/cystar/analyser/vulnshop/
 ├── app.py              # Flask app (all routes + vulns)
 ├── seed.py             # SQLite seeder
-├── requirements.txt    # flask, lxml
-├── Dockerfile          # python:3.12-slim + iputils-ping
-├── docker-compose.yml  # joins external network
+├── entrypoint.sh       # Reseeds fresh DB, then starts the app
+├── requirements.txt    # flask, lxml, PyJWT, requests
+├── Dockerfile          # python:3.12-slim + iputils-ping + curl
+├── docker-compose.yml  # 127.0.0.1:5000, healthcheck, no volume
 ├── .dockerignore
-├── templates/          # 6 Jinja2 templates
+├── templates/          # Jinja2 templates
+├── static/             # vulnshop.css
 ├── files/              # readme.txt + backup.zip
 └── README.md
 ```
+
+## Solving the Labs
+
+- [exercise.md](exercise.md) — lab exercises for testers
+- [solution.md](solution.md) — walkthrough / expected findings
+- [TESTING_NEW_ENDPOINTS.md](TESTING_NEW_ENDPOINTS.md) — curl recipes for every vulnerable endpoint
+
+> Give testers the **public URL only** and let them work through `exercise.md` — the solutions stay private.
 
 ---
 
@@ -177,8 +236,9 @@ The `-v` removes the SQLite volume (`vulnshop-data`).
 
 | Issue | Fix |
 |-------|-----|
-| `vulnshop:5000` not reachable from ZAP | Confirm `docker network ls | grep app-network` matches `TRACEON_NETWORK` |
+| `vulnshop:5000` not reachable from ZAP | Confirm the container is on the same network: `docker network ls \| grep app-network` |
 | Scan finds < 3 findings | Increase `scan_depth` to 5, ensure `max_children >= 10` |
 | Path fuzzing misses `/.env` | Enable `path_fuzzing: true` in scan config |
-| `host.docker.internal` errors | You're using `http://vulnshop:5000` — no rewrite needed |
-| Permission denied on `/data` | Run `docker compose down -v && docker compose up -d` |
+| Proxy 502s in production | Proxy must reach `127.0.0.1:5000` (or use the dokploy network + `vulnshop:5000`) |
+| Testers saw each other's data | Expected in a lab — restart to reseed: `docker restart vulnshop` |
+| Container unhealthy | Check `docker logs vulnshop` — entrypoint reseeds, then app must bind `0.0.0.0:5000` |

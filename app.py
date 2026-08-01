@@ -16,7 +16,8 @@ from flask import Flask, render_template, render_template_string, request, sessi
 from lxml import etree
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
+# Intentionally weak default; override with SECRET_KEY env var in production
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
 app.config['CORS_ALLOW'] = True
 
 DB_PATH = Path('/data/vulnshop.db')
