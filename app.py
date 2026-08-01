@@ -4,16 +4,33 @@ import os
 import sqlite3
 import subprocess
 import traceback
+import hashlib
+import pickle
+import base64
+import jwt
+import requests
+from datetime import datetime, timedelta
 from pathlib import Path
 
-from flask import Flask, render_template, render_template_string, request, session, redirect, url_for, make_response, send_file
+from flask import Flask, render_template, render_template_string, request, session, redirect, url_for, send_file, jsonify
 from lxml import etree
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'dev-secret-key-change-in-production'
+app.config['CORS_ALLOW'] = True
 
 DB_PATH = Path('/data/vulnshop.db')
 FILES_DIR = Path('/app/files')
+
+# Hardcoded API keys (intentional vulnerability)
+API_KEYS = {
+    'sk-1234567890abcdef': 'admin',
+    'sk-0987654321fedcba': 'user',
+    'super-secret-api-key-2024': 'admin'
+}
+
+# Weak JWT secret (should be strong)
+JWT_SECRET = 'jwt-secret-key-hardcoded'
 
 
 def get_db():
@@ -393,6 +410,417 @@ def boom():
     return f'<pre>{tb}</pre>', 500
 
 
+# ===== ADDITIONAL VULNERABILITIES FOR TRACEON DETECTION =====
+
+@app.route('/api/users')
+def list_users():
+    """Endpoint that exposes user list with multiple injection points"""
+    username = request.args.get('username', '')
+    search_type = request.args.get('type', 'name')
+
+    conn = get_db()
+    # SQL Injection: search_type not validated
+    if search_type not in ['name', 'email', 'id']:
+        search_type = 'name'
+
+    # SQL Injection: username concatenated directly
+    query = f"SELECT id, username, email FROM users WHERE {search_type} LIKE '%{username}%'"
+    try:
+        users = conn.execute(query).fetchall()
+    except:
+        users = []
+    conn.close()
+    return jsonify([dict(u) for u in users])
+
+
+@app.route('/api/user/<user_id>')
+def get_user(user_id):
+    """Endpoint with IDOR vulnerability - returns any user by ID"""
+    conn = get_db()
+    # No ownership check - anyone can request any user
+    user = conn.execute('SELECT id, username, email, is_admin FROM users WHERE id = ?', (user_id,)).fetchone()
+    conn.close()
+    if not user:
+        return {'error': 'Not found'}, 404
+    return dict(user)
+
+
+@app.route('/api/fetch', methods=['POST'])
+def fetch_url():
+    """SSRF vulnerability - fetches user-supplied URLs"""
+    url = request.form.get('url') or request.json.get('url')
+
+    if not url:
+        return {'error': 'url parameter required'}, 400
+
+    try:
+        # No validation of URL - allows internal network access
+        response = requests.get(url, timeout=5, allow_redirects=True)
+        return {
+            'url': url,
+            'status': response.status_code,
+            'content': response.text[:500],
+            'headers': dict(response.headers)
+        }
+    except Exception as e:
+        return {'url': url, 'error': str(e)}, 400
+
+
+@app.route('/api/ldap-search', methods=['POST'])
+def ldap_search():
+    """LDAP Injection vulnerability"""
+    username = request.form.get('username') or request.json.get('username')
+
+    if not username:
+        return {'error': 'username required'}, 400
+
+    # LDAP filter constructed with user input - vulnerable to LDAP injection
+    ldap_filter = f"(uid={username})"
+
+    # Simulate LDAP query (in real scenario would connect to LDAP server)
+    # This is intentionally vulnerable: filter like (uid=*) returns all users
+    if '*' in username or '*)' in username or '|' in username:
+        return {'result': 'Multiple matches found', 'filter': ldap_filter}
+
+    return {'result': 'User found', 'filter': ldap_filter, 'user': username}
+
+
+@app.route('/api/generate-token', methods=['POST'])
+def generate_token():
+    """JWT generation with weak secret and no algorithm verification"""
+    username = request.form.get('username') or request.json.get('username')
+    is_admin = request.form.get('is_admin') or request.json.get('is_admin', False)
+
+    if not username:
+        return {'error': 'username required'}, 400
+
+    # Weak JWT secret, allows algorithm downgrade
+    payload = {
+        'username': username,
+        'is_admin': is_admin,
+        'exp': datetime.now() + timedelta(hours=24)
+    }
+
+    # Vulnerable: weak secret, no algorithm specification allows 'none' algo
+    token = jwt.encode(payload, JWT_SECRET, algorithm='HS256')
+    return {'token': token, 'username': username}
+
+
+@app.route('/api/verify-token', methods=['POST'])
+def verify_token():
+    """JWT verification without proper algorithm validation"""
+    token = request.form.get('token') or request.json.get('token')
+
+    if not token:
+        return {'error': 'token required'}, 400
+
+    try:
+        # Vulnerable: no algorithm specified - accepts 'none' algorithm
+        payload = jwt.decode(token, JWT_SECRET, algorithms=['HS256', 'none'])
+        return {'valid': True, 'payload': payload}
+    except Exception as e:
+        return {'valid': False, 'error': str(e)}, 401
+
+
+@app.route('/api/register', methods=['POST'])
+def api_register():
+    """Endpoint vulnerable to mass assignment"""
+    data = request.get_json() or {}
+
+    username = data.get('username')
+    password = data.get('password')
+    email = data.get('email')
+    is_admin = data.get('is_admin', False)  # User can set is_admin=true
+
+    if not username or not password:
+        return {'error': 'username and password required'}, 400
+
+    conn = get_db()
+    try:
+        # Mass assignment vulnerability: is_admin can be set by user
+        conn.execute(
+            'INSERT INTO users (username, password, email, is_admin) VALUES (?, ?, ?, ?)',
+            (username, password, email, is_admin)
+        )
+        conn.commit()
+        return {'success': True, 'username': username, 'is_admin': is_admin}
+    except sqlite3.IntegrityError:
+        return {'error': 'User already exists'}, 409
+    finally:
+        conn.close()
+
+
+@app.route('/api/deserialize', methods=['POST'])
+def deserialize_data():
+    """Insecure deserialization with pickle"""
+    data = request.form.get('data') or request.json.get('data')
+
+    if not data:
+        return {'error': 'data parameter required'}, 400
+
+    try:
+        # Dangerous: pickle.loads on untrusted data allows RCE
+        decoded = base64.b64decode(data)
+        obj = pickle.loads(decoded)
+        return {'deserialized': str(obj), 'type': type(obj).__name__}
+    except Exception as e:
+        return {'error': str(e)}, 400
+
+
+@app.route('/api/hash', methods=['POST'])
+def weak_hash():
+    """Weak cryptography: uses MD5 for password hashing"""
+    password = request.form.get('password') or request.json.get('password')
+
+    if not password:
+        return {'error': 'password required'}, 400
+
+    # Weak: MD5 is broken, should use bcrypt/argon2
+    md5_hash = hashlib.md5(password.encode()).hexdigest()
+    sha1_hash = hashlib.sha1(password.encode()).hexdigest()
+
+    return {
+        'password': password,
+        'md5': md5_hash,
+        'sha1': sha1_hash,
+        'recommendation': 'Use bcrypt or argon2 instead'
+    }
+
+
+@app.route('/api/reset-password', methods=['POST'])
+def reset_password():
+    """Weak random token generation"""
+    email = request.form.get('email') or request.json.get('email')
+
+    if not email:
+        return {'error': 'email required'}, 400
+
+    # Weak: predictable token based on timestamp
+    import random
+    token = str(random.randint(1000, 9999))  # Only 10000 possibilities
+
+    return {
+        'email': email,
+        'reset_token': token,
+        'note': 'Token is predictable and short'
+    }
+
+
+@app.route('/api/files')
+def list_files():
+    """Directory listing vulnerability"""
+    directory = request.args.get('dir', '/app/files')
+
+    # No path validation - directory traversal possible
+    try:
+        path = Path(directory)
+        if path.is_dir():
+            files = [str(f.relative_to(path)) for f in path.iterdir()]
+            return {'directory': directory, 'files': files}
+        return {'error': 'Not a directory'}, 404
+    except Exception as e:
+        return {'error': str(e)}, 400
+
+
+@app.route('/api/comments', methods=['GET', 'POST'])
+def comments():
+    """Stored XSS vulnerability via comments"""
+    if request.method == 'POST':
+        comment = request.form.get('comment') or request.json.get('comment')
+        # No sanitization - stored XSS vulnerability
+        return {
+            'success': True,
+            'comment': comment,
+            'note': 'Comment stored without sanitization'
+        }
+
+    # Simulate retrieving stored comments
+    return {
+        'comments': [
+            '<img src=x onerror="alert(\'XSS\')">',
+            '<script>alert(\'Stored XSS\')</script>'
+        ]
+    }
+
+
+@app.route('/api/login-api', methods=['POST'])
+def login_api():
+    """API endpoint with weak authentication"""
+    username = request.form.get('username') or request.json.get('username')
+    password = request.form.get('password') or request.json.get('password')
+    api_key = request.form.get('api_key') or request.json.get('api_key')
+
+    # Accept hardcoded API keys - vulnerability
+    if api_key in API_KEYS:
+        return {
+            'success': True,
+            'token': jwt.encode({'user': API_KEYS[api_key]}, JWT_SECRET),
+            'api_key': api_key
+        }
+
+    # Weak credentials
+    if username == 'admin' and password in ['admin', 'admin123', '123456', 'password']:
+        return {'success': True, 'token': jwt.encode({'user': 'admin'}, JWT_SECRET)}
+
+    return {'success': False, 'error': 'Invalid credentials'}, 401
+
+
+@app.route('/api/debug', methods=['GET'])
+def debug_info():
+    """Information disclosure - exposes debug information"""
+    return {
+        'flask_debug': app.debug,
+        'secret_key': app.config['SECRET_KEY'],
+        'database_path': str(DB_PATH),
+        'files_dir': str(FILES_DIR),
+        'jwt_secret': JWT_SECRET,
+        'api_keys': API_KEYS,
+        'environment': os.environ.copy(),
+        'version': 'VulnShop 1.0.0 (Debug Mode)'
+    }
+
+
+@app.route('/api/xxe', methods=['POST'])
+def xxe_parser():
+    """Enhanced XXE vulnerability endpoint"""
+    xml_data = request.get_data(as_text=True)
+
+    try:
+        # Vulnerable XXE configuration
+        parser = etree.XMLParser(resolve_entities=True, remove_blank_text=True)
+        root = etree.fromstring(xml_data.encode(), parser=parser)
+
+        # Extract all text content
+        items = [child.text for child in root]
+
+        return {
+            'success': True,
+            'parsed': items,
+            'root_tag': root.tag,
+            'count': len(items)
+        }
+    except etree.XMLSyntaxError as e:
+        return {'error': f'XML Error: {str(e)}'}, 400
+    except Exception as e:
+        return {'error': str(e)}, 400
+
+
+@app.route('/api/file-upload', methods=['POST'])
+def file_upload():
+    """Arbitrary file upload vulnerability"""
+    if 'file' not in request.files:
+        return {'error': 'No file provided'}, 400
+
+    file = request.files['file']
+    filename = request.form.get('filename') or file.filename
+
+    # No file type validation or path sanitization
+    try:
+        filepath = FILES_DIR / filename
+        file.save(str(filepath))
+        return {
+            'success': True,
+            'filename': filename,
+            'path': str(filepath),
+            'url': f'/download?file={filename}'
+        }
+    except Exception as e:
+        return {'error': str(e)}, 400
+
+
+@app.route('/api/proxy', methods=['POST'])
+def proxy():
+    """Open proxy - forwards requests with headers"""
+    target_url = request.form.get('url') or request.json.get('url')
+    method = request.form.get('method', 'GET').upper()
+    headers = request.form.get('headers') or request.json.get('headers', {})
+    body = request.form.get('body') or request.json.get('body')
+
+    if not target_url:
+        return {'error': 'url required'}, 400
+
+    try:
+        # No validation - acts as open proxy
+        if method == 'GET':
+            resp = requests.get(target_url, headers=headers, timeout=5)
+        elif method == 'POST':
+            resp = requests.post(target_url, headers=headers, data=body, timeout=5)
+        else:
+            return {'error': 'Method not supported'}, 400
+
+        return {
+            'status': resp.status_code,
+            'content': resp.text[:1000],
+            'headers': dict(resp.headers)
+        }
+    except Exception as e:
+        return {'error': str(e)}, 400
+
+
+@app.route('/api/sql-exec', methods=['POST'])
+def sql_exec():
+    """Direct SQL execution endpoint"""
+    sql = request.form.get('sql') or request.json.get('sql')
+
+    if not sql:
+        return {'error': 'sql parameter required'}, 400
+
+    conn = get_db()
+    try:
+        # Dangerous: executes arbitrary SQL
+        result = conn.execute(sql).fetchall()
+        return {'success': True, 'rows': [dict(r) for r in result]}
+    except Exception as e:
+        return {'error': str(e)}, 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/eval', methods=['POST'])
+def eval_code():
+    """Code evaluation vulnerability"""
+    code = request.form.get('code') or request.json.get('code')
+
+    if not code:
+        return {'error': 'code parameter required'}, 400
+
+    try:
+        # Dangerous: eval() on user input
+        result = eval(code)
+        return {'result': str(result), 'type': type(result).__name__}
+    except Exception as e:
+        return {'error': str(e)}, 400
+
+
+@app.route('/api/search-advanced', methods=['POST'])
+def search_advanced():
+    """Multiple injection points in search"""
+    query = request.form.get('query') or request.json.get('query')
+    filter_type = request.form.get('filter') or request.json.get('filter', 'name')
+    sort = request.form.get('sort') or request.json.get('sort', 'asc')
+
+    conn = get_db()
+
+    # SQL Injection in filter column
+    if filter_type not in ['name', 'email', 'id']:
+        filter_type = 'name'
+
+    # SQL Injection in sort parameter
+    if sort not in ['asc', 'desc']:
+        sort = 'asc'
+
+    # Multiple injection points: query, filter, sort
+    sql = f"SELECT * FROM users WHERE {filter_type} LIKE '%{query}%' ORDER BY {filter_type} {sort}"
+
+    try:
+        result = conn.execute(sql).fetchall()
+        return {'results': [dict(r) for r in result]}
+    except Exception as e:
+        return {'error': str(e)}, 400
+    finally:
+        conn.close()
+
+
 @app.route('/sitemap')
 def sitemap():
     return render_template('sitemap.html')
@@ -411,8 +839,34 @@ def backup_zip():
     return b'PK\x03\x04' + b'\x00' * 100, 200, {'Content-Type': 'application/zip'}
 
 
+@app.after_request
+def add_headers(response):
+    """Add insecure headers that expose security issues"""
+    # CORS misconfiguration - allows any origin
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, DELETE, OPTIONS'
+    response.headers['Access-Control-Allow-Headers'] = '*'
+    response.headers['Access-Control-Allow-Credentials'] = 'true'
+
+    # Missing security headers
+    # Intentionally NOT setting:
+    # - Content-Security-Policy
+    # - X-Frame-Options
+    # - X-Content-Type-Options
+    # - Strict-Transport-Security
+
+    # Expose server info
+    response.headers['Server'] = 'VulnShop/1.0.0 (Flask 3.0.3)'
+    response.headers['X-Powered-By'] = 'Python Flask'
+
+    # Insecure cookies
+    response.headers['Set-Cookie'] = 'session_id=abc123def456; Path=/; SameSite=None'
+
+    return response
+
+
 @app.errorhandler(404)
-def page_not_found(error):
+def page_not_found(_error):
     return render_template('404.html'), 404
 
 

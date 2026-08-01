@@ -12,7 +12,7 @@
         </div>
 
         <p class="eyebrow">Security lab</p>
-        <h1>15 vulnerabilities · indexed and runnable</h1>
+        <h1>30+ vulnerabilities · indexed and runnable</h1>
         <p class="lede">
             Click any link to see the vulnerable endpoint. Use the forms below to fire a payload — responses come back on the same page.
         </p>
@@ -125,6 +125,331 @@
 &lt;!DOCTYPE foo [&lt;!ENTITY xxe SYSTEM "file:///etc/passwd"&gt;]&gt;
 &lt;root&gt;&amp;xxe;&lt;/root&gt;</textarea>
                     <button class="btn btn--sm" type="submit">Fire</button>
+                </form>
+            </article>
+
+            <!-- SSRF -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>SSRF (Server-Side Request Forgery)</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/fetch</code> endpoint fetches user-supplied URLs with no validation. Can access internal services on localhost.
+                </p>
+                <a class="lab-card__path" href="/api/fetch">/api/fetch (POST)</a>
+                <form class="inline-form" method="POST" action="/api/fetch" target="_blank">
+                    <label class="sr-only" for="ssrf">URL</label>
+                    <input id="ssrf" type="text" value="http://127.0.0.1:5000/admin" placeholder="Try: http://127.0.0.1:5000/admin">
+                    <button class="btn btn--sm" type="submit">Fetch</button>
+                </form>
+            </article>
+
+            <!-- LDAP Injection -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>LDAP Injection</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/ldap-search</code> endpoint constructs LDAP filters from user input without escaping. Use wildcards and operators.
+                </p>
+                <a class="lab-card__path" href="/api/ldap-search">/api/ldap-search (POST)</a>
+                <form class="inline-form" method="POST" action="/api/ldap-search" target="_blank">
+                    <label class="sr-only" for="ldap">Username</label>
+                    <input id="ldap" type="text" value="admin*" placeholder="Try: admin* or *)(&amp;">
+                    <button class="btn btn--sm" type="submit">Search</button>
+                </form>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">Authentication & Access Control (6 vulnerabilities)</h3>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <!-- JWT Weakness -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>JWT Algorithm Downgrade</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/generate-token</code> creates weak JWT tokens with hardcoded secret. <code>/api/verify-token</code> accepts 'none' algorithm.
+                </p>
+                <a class="lab-card__path" href="/api/verify-token">/api/verify-token (POST)</a>
+                <form class="inline-form" method="POST" action="/api/verify-token" target="_blank">
+                    <label class="sr-only" for="jwt">Token</label>
+                    <input id="jwt" type="text" placeholder="Paste JWT token" style="width: 100%; max-width: 400px;">
+                    <button class="btn btn--sm" type="submit">Verify</button>
+                </form>
+            </article>
+
+            <!-- Mass Assignment -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Mass Assignment (Privilege Escalation)</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/register</code> endpoint accepts JSON with <code>is_admin=true</code> in the request body, allowing users to register as admin.
+                </p>
+                <a class="lab-card__path" href="/api/register">/api/register (POST)</a>
+                <form class="inline-form" method="POST" action="/api/register" target="_blank" style="display: flex; flex-direction: column; gap: .4rem;">
+                    <input type="text" name="username" placeholder="Username" required>
+                    <input type="password" name="password" placeholder="Password" required>
+                    <button class="btn btn--sm" type="submit">Register (auto sets admin)</button>
+                </form>
+            </article>
+
+            <!-- Weak API Authentication -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Weak API Key Authentication</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/login-api</code> endpoint accepts hardcoded API keys like <code>sk-1234567890abcdef</code> or weak passwords.
+                </p>
+                <a class="lab-card__path" href="/api/login-api">/api/login-api (POST)</a>
+                <form class="inline-form" method="POST" action="/api/login-api" target="_blank">
+                    <label class="sr-only" for="apikey">API Key</label>
+                    <input id="apikey" type="text" value="sk-1234567890abcdef" placeholder="Try: sk-1234567890abcdef">
+                    <button class="btn btn--sm" type="submit">Login</button>
+                </form>
+            </article>
+
+            <!-- IDOR User Endpoint -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>IDOR on User Profiles</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/user/&lt;id&gt;</code> returns any user's profile without authorization. Try IDs 1, 2, 3, etc.
+                </p>
+                <a class="lab-card__path" href="/api/user/1">/api/user/1</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="uidorid">User ID</label>
+                    <input id="uidorid" type="number" value="1" min="1">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/user/' + document.getElementById('uidorid').value)">View</button>
+                </form>
+            </article>
+
+            <!-- SQL Injection on Users -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>SQL Injection (User Listing)</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/users</code> concatenates the username parameter directly into SQL. Also vulnerable to column name injection via <code>type</code> parameter.
+                </p>
+                <a class="lab-card__path" href="/api/users?username=admin">/api/users?username=admin</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="apisqli">Payload</label>
+                    <input id="apisqli" type="text" value="' OR '1'='1" placeholder="Try: ' OR '1'='1">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/users?username=' + encodeURIComponent(document.getElementById('apisqli').value))">Search</button>
+                </form>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">Cryptography & Data Handling (4 vulnerabilities)</h3>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <!-- Weak Hashing -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Weak Cryptography (MD5/SHA1)</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/hash</code> endpoint demonstrates weak hashing with MD5 and SHA1. Should use bcrypt or argon2.
+                </p>
+                <a class="lab-card__path" href="/api/hash">/api/hash (POST)</a>
+                <form class="inline-form" method="POST" action="/api/hash" target="_blank">
+                    <label class="sr-only" for="pwd">Password</label>
+                    <input id="pwd" type="password" value="password123" placeholder="Password">
+                    <button class="btn btn--sm" type="submit">Hash</button>
+                </form>
+            </article>
+
+            <!-- Insecure Deserialization -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Insecure Deserialization (Pickle)</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/deserialize</code> endpoint uses <code>pickle.loads()</code> on base64-encoded user input. Allows arbitrary code execution.
+                </p>
+                <a class="lab-card__path" href="/api/deserialize">/api/deserialize (POST)</a>
+                <p class="mute" style="font-size: .8rem;">Pickle deserialization is dangerous and can lead to RCE. Requires crafted payload.</p>
+            </article>
+
+            <!-- Weak Random Tokens -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Weak Random Token Generation</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/reset-password</code> endpoint generates a 4-digit reset token (only 10,000 possibilities). Easily brute-forced.
+                </p>
+                <a class="lab-card__path" href="/api/reset-password">/api/reset-password (POST)</a>
+                <form class="inline-form" method="POST" action="/api/reset-password" target="_blank">
+                    <label class="sr-only" for="eml">Email</label>
+                    <input id="eml" type="email" value="user@example.com" placeholder="user@example.com">
+                    <button class="btn btn--sm" type="submit">Reset</button>
+                </form>
+            </article>
+
+            <!-- Advanced SQL Injection -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>SQL Injection (Multiple Parameters)</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/search-advanced</code> has SQL injection in query, filter (column name), and sort parameters.
+                </p>
+                <a class="lab-card__path" href="/api/search-advanced">/api/search-advanced (POST)</a>
+                <p class="mute" style="font-size: .8rem;">Multiple injection points in a single endpoint.</p>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">Information Disclosure & File Handling (5 vulnerabilities)</h3>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <!-- Debug Endpoint -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Debug Information Disclosure</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/debug</code> endpoint exposes SECRET_KEY, JWT_SECRET, API_KEYS, database paths, and environment variables.
+                </p>
+                <a class="btn" href="/api/debug">View Debug Info</a>
+            </article>
+
+            <!-- File Listing -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Directory Listing</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/files</code> endpoint lists directory contents. The <code>dir</code> parameter is vulnerable to path traversal.
+                </p>
+                <a class="lab-card__path" href="/api/files">/api/files?dir=/app/files</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="fdir">Directory</label>
+                    <input id="fdir" type="text" value="/app/files" placeholder="/app/files">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/files?dir=' + encodeURIComponent(document.getElementById('fdir').value))">List</button>
+                </form>
+            </article>
+
+            <!-- File Upload -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Arbitrary File Upload</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/file-upload</code> endpoint accepts any file with any name. No file type or content validation.
+                </p>
+                <a class="lab-card__path" href="/api/file-upload">/api/file-upload (POST)</a>
+                <p class="mute" style="font-size: .8rem;">Can upload malicious files including PHP/JSP shells.</p>
+            </article>
+
+            <!-- Stored XSS -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Stored XSS (Comments)</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/comments</code> endpoint stores user input without sanitization, then renders it directly in responses.
+                </p>
+                <a class="lab-card__path" href="/api/comments">/api/comments (POST)</a>
+                <form class="inline-form" method="POST" action="/api/comments" target="_blank">
+                    <label class="sr-only" for="xss">Comment</label>
+                    <input id="xss" type="text" value="&lt;img src=x onerror=alert('XSS')&gt;" placeholder="&lt;img src=x onerror=alert('XSS')&gt;">
+                    <button class="btn btn--sm" type="submit">Post</button>
+                </form>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">Advanced Injection & Proxy (4 vulnerabilities)</h3>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <!-- Open Proxy -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Open Proxy / Request Forwarding</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/proxy</code> endpoint forwards requests to any target URL with any headers/body. Acts as an open proxy.
+                </p>
+                <a class="lab-card__path" href="/api/proxy">/api/proxy (POST)</a>
+                <p class="mute" style="font-size: .8rem;">Can be used to bypass firewall rules or attack internal systems.</p>
+            </article>
+
+            <!-- Direct SQL Execution -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Direct SQL Execution</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/sql-exec</code> endpoint directly executes arbitrary SQL queries. No input validation whatsoever.
+                </p>
+                <a class="lab-card__path" href="/api/sql-exec">/api/sql-exec (POST)</a>
+                <form class="inline-form" method="POST" action="/api/sql-exec" target="_blank">
+                    <label class="sr-only" for="sql">SQL</label>
+                    <input id="sql" type="text" value="SELECT * FROM users LIMIT 1" placeholder="SELECT * FROM users">
+                    <button class="btn btn--sm" type="submit">Execute</button>
+                </form>
+            </article>
+
+            <!-- Code Evaluation -->
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--post">POST</span>
+                    <h3>Code Evaluation (Python eval())</h3>
+                </div>
+                <p class="lab-card__what">
+                    The <code>/api/eval</code> endpoint directly executes Python code with <code>eval()</code>. Allows remote code execution.
+                </p>
+                <a class="lab-card__path" href="/api/eval">/api/eval (POST)</a>
+                <form class="inline-form" method="POST" action="/api/eval" target="_blank">
+                    <label class="sr-only" for="peval">Code</label>
+                    <input id="peval" type="text" value="1+1" placeholder="7*8">
+                    <button class="btn btn--sm" type="submit">Eval</button>
                 </form>
             </article>
 
