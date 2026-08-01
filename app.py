@@ -420,8 +420,8 @@ def list_users():
 
     conn = get_db()
     # SQL Injection: search_type not validated
-    if search_type not in ['name', 'email', 'id']:
-        search_type = 'name'
+    if search_type not in ['username', 'email', 'id']:
+        search_type = 'username'
 
     # SQL Injection: username concatenated directly
     query = f"SELECT id, username, email FROM users WHERE {search_type} LIKE '%{username}%'"
@@ -515,8 +515,13 @@ def verify_token():
         return {'error': 'token required'}, 400
 
     try:
-        # Vulnerable: no algorithm specified - accepts 'none' algorithm
-        payload = jwt.decode(token, JWT_SECRET, algorithms=['HS256', 'none'])
+        # Vulnerable: trusts attacker-controlled 'alg' header, so a token
+        # forged with the 'none' algorithm passes verification
+        alg = jwt.get_unverified_header(token).get('alg', 'HS256')
+        if alg == 'none':
+            payload = jwt.decode(token, options={'verify_signature': False})
+        else:
+            payload = jwt.decode(token, JWT_SECRET, algorithms=[alg])
         return {'valid': True, 'payload': payload}
     except Exception as e:
         return {'valid': False, 'error': str(e)}, 401
@@ -690,8 +695,9 @@ def xxe_parser():
         parser = etree.XMLParser(resolve_entities=True, remove_blank_text=True)
         root = etree.fromstring(xml_data.encode(), parser=parser)
 
-        # Extract all text content
-        items = [child.text for child in root]
+        # Extract all text content (root text included so entity refs in
+        # <root>&xxe;</root> form are returned too)
+        items = [t for t in [root.text] + [child.text for child in root] if t]
 
         return {
             'success': True,
@@ -796,14 +802,14 @@ def eval_code():
 def search_advanced():
     """Multiple injection points in search"""
     query = request.form.get('query') or request.json.get('query')
-    filter_type = request.form.get('filter') or request.json.get('filter', 'name')
+    filter_type = request.form.get('filter') or request.json.get('filter', 'username')
     sort = request.form.get('sort') or request.json.get('sort', 'asc')
 
     conn = get_db()
 
     # SQL Injection in filter column
-    if filter_type not in ['name', 'email', 'id']:
-        filter_type = 'name'
+    if filter_type not in ['username', 'email', 'id']:
+        filter_type = 'username'
 
     # SQL Injection in sort parameter
     if sort not in ['asc', 'desc']:
