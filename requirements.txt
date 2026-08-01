@@ -1,4 +1,4 @@
 Flask==3.0.3
 lxml==5.2.2
-PyJWT==2.8.1
+PyJWT==2.13.0
 requests==2.31.0
