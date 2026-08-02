@@ -5,6 +5,34 @@
 
 ---
 
+## Quest Flags (Answer Key)
+
+All flags live in `flags_data.py`; `seed.py` plants them at container start.
+Fresh instance = new scoreboard.
+
+| # | Quest | Flag | How to get it |
+|---|-------|------|---------------|
+| 1 | Secret Stash | `VULNSHOP{sql_union_is_forever}` | `POST /api/sql-exec` → `SELECT * FROM secrets` (or UNION SQLi in `/api/users`) |
+| 2 | Off the Shelf | `VULNSHOP{walk_the_tree}` | `GET /download?file=flag.txt` (in `/app/files/`) |
+| 3 | The Forgotten Zip | `VULNSHOP{backup_bonanza}` | `GET /backup.zip` → real zip, extract `flag.txt` |
+| 4 | Left Lying Around | `VULNSHOP{dot_env_dot_oh}` | `GET /.env` → `QUEST_FLAG` line |
+| 5 | Forged Badge | `VULNSHOP{jwt_none_is_done}` | Forge `none`-alg admin JWT, `GET /api/admin-flag?token=...` |
+| 6 | Entity Digestion | `VULNSHOP{external_entities_go_brrr}` | `POST /api/xxe` with `file:///app/files/xxe-flag.txt` |
+| 7 | Someone Else's Receipt | `VULNSHOP{your_receipt_is_mine}` | `GET /api/orders/11` — order 11 has the flag in `note` |
+| 8 | Four Little Numbers | `VULNSHOP{ten_k_tries_is_nothing}` | Brute force 1000–9999 against `POST /api/reset-verify` with `email=admin@vulnshop.local` (token seeded in `reset_tokens` table) |
+| 9 | Open Book | `VULNSHOP{info_leaks_are_free}` | `GET /api/debug` → `quest_flag` field |
+| 10 | Full Send | `VULNSHOP{code_exec_with_a_smile}` | `POST /api/eval` → `open("/app/files/rce-flag.txt").read()` (or ping injection `cat /app/files/rce-flag.txt`) |
+
+### Leaderboard mechanics
+
+- `POST /api/submit-flag` `{player, flag}` — validates against `flags` table, first find per player per flag wins the point (`UNIQUE(player, flag_id)`)
+- `GET /api/leaderboard` — JSON standings: score = distinct flags, ties broken by earliest last submission
+- `GET /leaderboard` — HTML standings page
+- `GET /flags` — quest board with hints (safe to show participants)
+- Scores live in the lab DB → wiped on `docker restart vulnshop` (by design)
+
+---
+
 ## Answer Key
 
 ### 2.1 SQL Injection

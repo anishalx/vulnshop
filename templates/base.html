@@ -49,6 +49,7 @@
         <a href="/orders" {% if request.path == '/orders' %}aria-current="page"{% endif %}>Orders</a>
         <a href="/admin" {% if request.path == '/admin' %}aria-current="page"{% endif %}>Back office</a>
         <a class="shelfnav__lab" href="/sitemap" {% if request.path == '/sitemap' %}aria-current="page"{% endif %}>Security lab</a>
+        <a class="shelfnav__lab" href="/flags" {% if request.path == '/flags' %}aria-current="page"{% endif %}>Quests</a>
     </nav>
 </header>
 
@@ -73,6 +74,8 @@
                 <ul>
                     <li><a href="/admin">Back office</a></li>
                     <li><a href="/sitemap">Security lab</a></li>
+                    <li><a href="/flags">Quest board</a></li>
+                    <li><a href="/leaderboard">Leaderboard</a></li>
                     <li><a href="/health">Health check</a></li>
                     <li><a href="/robots.txt">robots.txt</a></li>
                 </ul>

@@ -15,6 +15,8 @@ from pathlib import Path
 from flask import Flask, render_template, render_template_string, request, session, redirect, url_for, send_file, jsonify
 from lxml import etree
 
+from flags_data import BY_SLUG, FLAGS
+
 app = Flask(__name__)
 # Intentionally weak default; override with SECRET_KEY env var in production
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
@@ -69,6 +71,27 @@ def init_db():
             FOREIGN KEY (user_id) REFERENCES users(id),
             FOREIGN KEY (product_id) REFERENCES products(id)
         );
+        CREATE TABLE IF NOT EXISTS secrets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS flags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            hint TEXT NOT NULL,
+            flag TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS submissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            player TEXT NOT NULL,
+            flag_id INTEGER NOT NULL,
+            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(player, flag_id),
+            FOREIGN KEY (flag_id) REFERENCES flags(id)
+        );
     """)
 
     try:
@@ -77,10 +100,29 @@ def init_db():
         pass
 
     try:
+        conn.execute('ALTER TABLE orders ADD COLUMN note TEXT')
+    except sqlite3.OperationalError:
+        pass
+
+    try:
         for pid, url in PRODUCT_IMAGES.items():
             conn.execute('UPDATE products SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = "")', (url, pid))
     except Exception:
         pass
+
+    # Safety net: ensure quest flags exist even if seed.py didn't run
+    if conn.execute('SELECT COUNT(*) as c FROM flags').fetchone()['c'] == 0:
+        conn.executemany(
+            'INSERT INTO flags (slug, name, category, hint, flag) VALUES (?, ?, ?, ?, ?)',
+            [(f['slug'], f['name'], f['category'], f['hint'], f['flag']) for f in FLAGS]
+        )
+        conn.executemany(
+            'INSERT INTO secrets (name, value) VALUES (?, ?)',
+            [
+                ('sql_quest', BY_SLUG['sql_secrets']['flag']),
+                ('admin_password_hint', 'admin123'),
+            ]
+        )
 
     conn.commit()
     conn.close()
@@ -601,15 +643,40 @@ def reset_password():
     if not email:
         return {'error': 'email required'}, 400
 
-    # Weak: predictable token based on timestamp
+    # Weak: predictable 4-digit token (10000 possibilities)
     import random
-    token = str(random.randint(1000, 9999))  # Only 10000 possibilities
+    token = str(random.randint(1000, 9999))
 
     return {
         'email': email,
         'reset_token': token,
         'note': 'Token is predictable and short'
     }
+
+
+@app.route('/api/reset-verify', methods=['POST'])
+def reset_verify():
+    """Checks a reset token against the stored one; leaks the quest flag
+    when it matches admin's. The stored token is only 4 digits - brute force."""
+    email = request.form.get('email') or request.json.get('email')
+    token = request.form.get('token') or request.json.get('token')
+
+    if not email or not token:
+        return {'error': 'email and token required'}, 400
+
+    conn = get_db()
+    row = conn.execute(
+        'SELECT token FROM reset_tokens WHERE email = ?', (email,)
+    ).fetchone()
+    conn.close()
+
+    if row and token == row['token']:
+        return {
+            'valid': True,
+            'flag': BY_SLUG['predictable_token']['flag'],
+            'note': 'Token accepted. Password would be reset here.'
+        }
+    return {'valid': False, 'error': 'Invalid token'}, 401
 
 
 @app.route('/api/files')
@@ -682,7 +749,8 @@ def debug_info():
         'jwt_secret': JWT_SECRET,
         'api_keys': API_KEYS,
         'environment': os.environ.copy(),
-        'version': 'VulnShop 1.0.0 (Debug Mode)'
+        'version': 'VulnShop 1.0.0 (Debug Mode)',
+        'quest_flag': BY_SLUG['debug_dump']['flag'],
     }
 
 
@@ -833,16 +901,115 @@ def sitemap():
     return render_template('sitemap.html')
 
 
+@app.route('/flags')
+def quests_page():
+    conn = get_db()
+    quests = conn.execute(
+        'SELECT slug, name, category, hint, id FROM flags ORDER BY id'
+    ).fetchall()
+    conn.close()
+    return render_template('quests.html', quests=quests)
+
+
+@app.route('/api/submit-flag', methods=['POST'])
+def submit_flag():
+    data = request.get_json(silent=True) or request.form
+    player = (data.get('player') or '').strip()[:40]
+    flag = (data.get('flag') or '').strip()
+
+    if not player or not flag:
+        return {'valid': False, 'error': 'player and flag required'}, 400
+
+    conn = get_db()
+    row = conn.execute(
+        'SELECT id FROM flags WHERE flag = ?', (flag,)
+    ).fetchone()
+    if not row:
+        conn.close()
+        return {'valid': False, 'correct': False, 'error': 'Not a valid quest flag'}
+
+    try:
+        conn.execute(
+            'INSERT INTO submissions (player, flag_id) VALUES (?, ?)',
+            (player, row['id'])
+        )
+        conn.commit()
+        first = True
+    except sqlite3.IntegrityError:
+        first = False
+
+    score = conn.execute(
+        'SELECT COUNT(*) as c FROM submissions WHERE player = ?', (player,)
+    ).fetchone()['c']
+    conn.close()
+    return {'valid': True, 'correct': True, 'first': first, 'player_score': score}
+
+
+@app.route('/api/leaderboard')
+def api_leaderboard():
+    conn = get_db()
+    rows = conn.execute('''
+        SELECT s.player,
+               COUNT(DISTINCT s.flag_id) as flags_found,
+               MAX(s.submitted_at) as last_submission
+        FROM submissions s
+        GROUP BY s.player
+        ORDER BY flags_found DESC, last_submission ASC
+    ''').fetchall()
+    conn.close()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.route('/leaderboard')
+def leaderboard():
+    conn = get_db()
+    rows = conn.execute('''
+        SELECT s.player,
+               COUNT(DISTINCT s.flag_id) as flags_found,
+               MAX(s.submitted_at) as last_submission
+        FROM submissions s
+        GROUP BY s.player
+        ORDER BY flags_found DESC, last_submission ASC
+    ''').fetchall()
+    total = conn.execute('SELECT COUNT(*) as c FROM flags').fetchone()['c']
+    conn.close()
+    return render_template('leaderboard.html', entries=rows, total=total)
+
+
+@app.route('/api/admin-flag')
+def admin_flag():
+    token = request.headers.get('Authorization', '').replace('Bearer ', '').strip()
+    token = token or request.args.get('token', '')
+    if not token:
+        return {'error': 'Admin token required'}, 401
+    try:
+        alg = jwt.get_unverified_header(token).get('alg', 'HS256')
+        if alg == 'none':
+            payload = jwt.decode(token, options={'verify_signature': False})
+        else:
+            payload = jwt.decode(token, JWT_SECRET, algorithms=[alg])
+        if payload.get('is_admin') or payload.get('user') == 'admin':
+            return {'flag': BY_SLUG['jwt_none_alg']['flag']}
+        return {'error': 'Not admin'}, 403
+    except Exception:
+        return {'error': 'Invalid token'}, 401
+
+
 @app.route('/.env')
 def dotenv():
-    return '''SECRET_KEY=dev-secret-key-change-in-production
+    return f'''SECRET_KEY=dev-secret-key-change-in-production
 DATABASE_URL=sqlite:///vulnshop.db
 ADMIN_PASSWORD=admin123
-API_KEY=sk-live-fake-key-for-demo''', 200, {'Content-Type': 'text/plain'}
+API_KEY=sk-live-fake-key-for-demo
+QUEST_FLAG={BY_SLUG['dot_env_leak']['flag']}
+''', 200, {'Content-Type': 'text/plain'}
 
 
 @app.route('/backup.zip')
 def backup_zip():
+    real_zip = FILES_DIR / 'backup.zip'
+    if real_zip.exists():
+        return send_file(str(real_zip), mimetype='application/zip', as_attachment=False)
     return b'PK\x03\x04' + b'\x00' * 100, 200, {'Content-Type': 'application/zip'}
 
 

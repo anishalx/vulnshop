@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Quest board — VulnShop{% endblock %}
+
+{% block content %}
+<div class="wrap">
+
+    <section class="section">
+        <div class="threshold__tape" aria-hidden="true">
+            <span>Quests</span>
+            <div class="band"></div>
+        </div>
+
+        <p class="eyebrow">Quest board</p>
+        <h1>10 flags · zero mercy</h1>
+        <p class="lede">
+            Every flag is hidden behind a real vulnerability — no free reads. Exploit the app,
+            recover the <code class="mono">VULNSHOP{...}</code> token, and submit it here.
+            First player to all 10 takes the shelf.
+        </p>
+        <p class="lede">
+            Submit with curl:
+            <code class="mono">curl -X POST http://127.0.0.1:5000/api/submit-flag -H "Content-Type: application/json" -d '{"player":"your-name","flag":"VULNSHOP{...}"}'</code>
+        </p>
+        <p class="lede">
+            See the standings: <a href="/leaderboard">/leaderboard</a> · JSON: <a href="/api/leaderboard">/api/leaderboard</a>
+        </p>
+    </section>
+
+    <section class="section">
+        <div class="grid grid--lab">
+            {% for q in quests %}
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">{{ q.category }}</span>
+                    <h3>{{ loop.index }}. {{ q.name }}</h3>
+                </div>
+                <p class="lab-card__what">{{ q.hint }}</p>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="card">
+            <h3>Submit a flag</h3>
+            <form class="inline-form" onsubmit="return submitFlag(event)">
+                <label class="sr-only" for="f-player">Your name</label>
+                <input id="f-player" type="text" placeholder="your name" required>
+                <label class="sr-only" for="f-flag">Flag</label>
+                <input id="f-flag" type="text" placeholder="VULNSHOP{...}" required>
+                <button class="btn btn--sm" type="submit">Submit</button>
+            </form>
+            <p id="f-result" class="mute"></p>
+        </div>
+    </section>
+
+</div>
+
+<script>
+async function submitFlag(ev) {
+    ev.preventDefault();
+    const res = await fetch('/api/submit-flag', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            player: document.getElementById('f-player').value,
+            flag: document.getElementById('f-flag').value
+        })
+    });
+    const data = await res.json();
+    const el = document.getElementById('f-result');
+    if (data.valid && data.correct) {
+        el.textContent = data.first
+            ? `Correct! Flag #${data.player_score} for you.`
+            : `Correct — but you already had this one (score ${data.player_score}).`;
+    } else {
+        el.textContent = 'Not a valid quest flag. Keep hunting.';
+    }
+    return false;
+}
+</script>
+{% endblock %}

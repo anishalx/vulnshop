@@ -30,6 +30,39 @@ Open the site and click around:
 
 ---
 
+## 1.5 Quest Mode — The Fun Part (until time runs out)
+
+The quest board lives at **`/flags`**. There are **10 hidden flags** of the form
+`VULNSHOP{...}`, each behind a real vulnerability. Find them, then submit:
+
+```bash
+curl -X POST http://127.0.0.1:5000/api/submit-flag \
+  -H "Content-Type: application/json" \
+  -d '{"player":"your-name","flag":"VULNSHOP{...}"}'
+```
+
+Track the standings: **`/leaderboard`** (page) or **`/api/leaderboard`** (JSON).
+
+### Quest hints
+
+| # | Quest | Category | Hint |
+|---|-------|----------|------|
+| 1 | Secret Stash | SQL Injection | There is a table nobody lists on the shop floor. |
+| 2 | Off the Shelf | Path Traversal | The download shelf keeps stock out of reach of the rack. |
+| 3 | The Forgotten Zip | Exposed Backup | Someone archived a flag and left it on the web root. |
+| 4 | Left Lying Around | Secret Exposure | Config files should never ship with the app. |
+| 5 | Forged Badge | JWT / Auth Bypass | The back office badge can be forged if the algorithm is not checked. |
+| 6 | Entity Digestion | XXE | An XML parser that resolves external entities can read files. |
+| 7 | Someone Else's Receipt | IDOR | One receipt has a secret note. Try ids nobody told you about. |
+| 8 | Four Little Numbers | Weak Crypto | Password resets use a 4-digit token. Brute force is an option. |
+| 9 | Open Book | Info Disclosure | The debug endpoint spills everything, including one quest. |
+| 10 | Full Send | RCE | If you can run code, read the flag file in `/app/files`. |
+
+**How to win:** first to all 10, or most flags in the session time. Fresh instance
+= fresh scoreboard (`docker restart vulnshop`).
+
+---
+
 ## 2. Guided Vulnerability Walkthrough (35 min)
 
 Each section follows the same pattern:

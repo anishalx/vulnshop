@@ -224,11 +224,23 @@ State is wiped on restart by design — no `-v` needed. To remove the image too:
 
 ## Solving the Labs
 
-- [exercise.md](exercise.md) — lab exercises for testers
-- [solution.md](solution.md) — walkthrough / expected findings
+- [exercise.md](exercise.md) — lab exercises for testers (includes **Quest Mode**: 10 CTF flags)
+- [solution.md](solution.md) — walkthrough / expected findings / **flag answers**
 - [TESTING_NEW_ENDPOINTS.md](TESTING_NEW_ENDPOINTS.md) — curl recipes for every vulnerable endpoint
 
 > Give testers the **public URL only** and let them work through `exercise.md` — the solutions stay private.
+
+### Quest Mode (CTF)
+
+The app ships with 10 `VULNSHOP{...}` flags hidden behind real vulnerabilities:
+
+- Quest board with hints: `GET /flags`
+- Submit a flag: `POST /api/submit-flag` `{"player":"name","flag":"VULNSHOP{...}"}`
+- Standings: `GET /leaderboard` (HTML) or `GET /api/leaderboard` (JSON)
+
+Flags and scores are stored in the lab DB, so `docker restart vulnshop` gives
+every tester a fresh scoreboard. Flag values are in `flags_data.py` (repo) and
+`solution.md` — keep both private.
 
 ---
 

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Leaderboard — VulnShop{% endblock %}
+
+{% block content %}
+<div class="wrap">
+
+    <section class="section">
+        <div class="threshold__tape" aria-hidden="true">
+            <span>Standings</span>
+            <div class="band"></div>
+        </div>
+
+        <p class="eyebrow">Leaderboard</p>
+        <h1>Who cracked the shelf</h1>
+        <p class="lede">
+            {{ total }} flags in the game. Ties are broken by earliest last submission.
+            Submit flags at <a href="/flags">/flags</a>.
+        </p>
+    </section>
+
+    <section class="section">
+        <div class="tablewrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Player</th>
+                        <th>Flags found</th>
+                        <th>Last submission</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in entries %}
+                    <tr>
+                        <td><span class="id">#{{ loop.index }}</span></td>
+                        <td>{{ e.player }}</td>
+                        <td class="num">{{ e.flags_found }} / {{ total }}</td>
+                        <td class="mono mute">{{ e.last_submission }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4">No flags submitted yet — be the first.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+{% endblock %}

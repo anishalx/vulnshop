@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Seed the VulnShop SQLite database with demo data."""
 
+import os
+import random
 import sqlite3
+import zipfile
 from pathlib import Path
 
+from flags_data import BY_SLUG, FLAGS, FLAG_FILES
+
 DB_PATH = Path('/data/vulnshop.db')
+FILES_DIR = Path('/app/files')
 
 def seed():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -34,10 +40,42 @@ def seed():
             FOREIGN KEY (user_id) REFERENCES users(id),
             FOREIGN KEY (product_id) REFERENCES products(id)
         );
+        CREATE TABLE IF NOT EXISTS secrets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            value TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS flags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL,
+            hint TEXT NOT NULL,
+            flag TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS submissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            player TEXT NOT NULL,
+            flag_id INTEGER NOT NULL,
+            submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(player, flag_id),
+            FOREIGN KEY (flag_id) REFERENCES flags(id)
+        );
+        CREATE TABLE IF NOT EXISTS reset_tokens (
+            email TEXT PRIMARY KEY,
+            token TEXT NOT NULL
+        );
     """)
     conn.execute('DELETE FROM orders')
     conn.execute('DELETE FROM products')
     conn.execute('DELETE FROM users')
+    conn.execute('DELETE FROM secrets')
+    conn.execute('DELETE FROM submissions')
+    conn.execute('DELETE FROM flags')
+    try:
+        conn.execute('ALTER TABLE orders ADD COLUMN note TEXT')
+    except sqlite3.OperationalError:
+        pass
     conn.commit()
 
     users = [
@@ -88,8 +126,43 @@ def seed():
         orders
     )
 
+    # Secret order: IDOR quest - order id 11 carries the flag in its note
+    conn.execute(
+        'INSERT INTO orders (id, user_id, product_id, quantity, total, note) VALUES (?, ?, ?, ?, ?, ?)',
+        (11, 1, 1, 1, 0.00, BY_SLUG['idor_order']['flag'])
+    )
+
+    # Quest flags + secrets table (SQLi quest)
+    conn.executemany(
+        'INSERT INTO flags (slug, name, category, hint, flag) VALUES (?, ?, ?, ?, ?)',
+        [(f['slug'], f['name'], f['category'], f['hint'], f['flag']) for f in FLAGS]
+    )
+    conn.executemany(
+        'INSERT INTO secrets (name, value) VALUES (?, ?)',
+        [
+            ('sql_quest', BY_SLUG['sql_secrets']['flag']),
+            ('admin_password_hint', 'admin123'),
+            ('db_password', 'another-password-in-plaintext'),
+        ]
+    )
+    conn.execute('DELETE FROM reset_tokens')
+    conn.execute(
+        'INSERT INTO reset_tokens (email, token) VALUES (?, ?)',
+        ('admin@vulnshop.local', f'{random.randint(1000, 9999)}')
+    )
     conn.commit()
     conn.close()
+
+    # Flag files on disk (path traversal / XXE / RCE quests)
+    FILES_DIR.mkdir(parents=True, exist_ok=True)
+    for filename, content in FLAG_FILES.items():
+        (FILES_DIR / filename).write_text(content)
+
+    # Real backup.zip containing the backup quest flag
+    backup_path = FILES_DIR / 'backup.zip'
+    with zipfile.ZipFile(backup_path, 'w') as zf:
+        zf.writestr('flag.txt', BY_SLUG['backup_leak']['flag'] + '\n')
+        zf.writestr('readme.txt', 'Nothing to see here.\n')
     print('Database seeded successfully.')
 
 if __name__ == '__main__':
