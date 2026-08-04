@@ -111,7 +111,12 @@ These settings give a ~3-5 minute scan that reliably finds the demo vulns.
 | 10 | Insecure Session Cookie | `POST /login` | ZAP passive |
 | 11 | Stack Trace Disclosure | `GET /boom` | ZAP passive |
 
-**Total: 11 findings** — well above the **>2** threshold for LLM synthesis.
+**Total: 11 findings** from the spider alone — well above the **>2** threshold
+for LLM synthesis. The app exposes **45 routes** and ~25 distinct vulnerability
+classes overall; the table above is only what a default ZAP crawl reaches
+without POST bodies. See [TESTING_NEW_ENDPOINTS.md](TESTING_NEW_ENDPOINTS.md)
+for the rest (SSRF, XXE, LDAP injection, insecure deserialization, `eval` RCE,
+JWT `alg:none`, mass assignment, open proxy, arbitrary file upload).
 
 ---
 
@@ -209,17 +214,23 @@ State is wiped on restart by design — no `-v` needed. To remove the image too:
 
 ```
 /home/cystar/analyser/vulnshop/
-├── app.py              # Flask app (all routes + vulns)
-├── seed.py             # SQLite seeder
-├── entrypoint.sh       # Reseeds fresh DB, then starts the app
-├── requirements.txt    # flask, lxml, PyJWT, requests
-├── Dockerfile          # python:3.12-slim + iputils-ping + curl
-├── docker-compose.yml  # 127.0.0.1:5000, healthcheck, no volume
+├── app.py                    # Flask app (all routes + vulns)
+├── flags_data.py             # CTF quest data: flags, hints, hashing helper
+├── seed.py                   # SQLite seeder (also plants flag files)
+├── entrypoint.sh             # Reseeds fresh DB, then starts the app
+├── requirements.txt          # flask, lxml, PyJWT, requests
+├── Dockerfile                # python:3.12-slim + iputils-ping + curl
+├── docker-compose.yml        # 127.0.0.1:5000, healthcheck, no volume
 ├── .dockerignore
-├── templates/          # Jinja2 templates
-├── static/             # vulnshop.css
-├── files/              # readme.txt + backup.zip
-└── README.md
+├── templates/                # Jinja2 templates
+├── static/                   # vulnshop.css
+├── files/                    # readme.txt + backup.zip (+ seeded flag files)
+├── README.md                 # this file
+├── exercise.md               # tester-facing labs + quest board (public)
+├── solution.md               # walkthrough + flag answers (KEEP PRIVATE)
+├── TESTING_NEW_ENDPOINTS.md  # curl recipes for every endpoint
+├── TESTING_GUIDE.md          # scan-side testing notes
+└── CHANGELOG.md              # development history
 ```
 
 ## Solving the Labs
@@ -238,9 +249,15 @@ The app ships with 10 `VULNSHOP{...}` flags hidden behind real vulnerabilities:
 - Submit a flag: `POST /api/submit-flag` `{"player":"name","flag":"VULNSHOP{...}"}`
 - Standings: `GET /leaderboard` (HTML) or `GET /api/leaderboard` (JSON)
 
-Flags and scores are stored in the lab DB, so `docker restart vulnshop` gives
-every tester a fresh scoreboard. Flag values are in `flags_data.py` (repo) and
-`solution.md` — keep both private.
+Scores are stored in the lab DB, so `docker restart vulnshop` gives every
+tester a fresh scoreboard.
+
+**Flags are stored hashed.** The `flags` table holds only a SHA-256 of each
+flag, so dumping it through the (very real) SQL injection holes returns
+digests rather than the whole board — every flag still has to be earned
+through its own vulnerability. Plaintext lives in `flags_data.py` and
+`solution.md`; **keep both private**, and keep this repo private if you are
+running a scored event.
 
 ---
 

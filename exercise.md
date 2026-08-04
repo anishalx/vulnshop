@@ -54,7 +54,7 @@ Track the standings: **`/leaderboard`** (page) or **`/api/leaderboard`** (JSON).
 | 5 | Forged Badge | JWT / Auth Bypass | The back office badge can be forged if the algorithm is not checked. |
 | 6 | Entity Digestion | XXE | An XML parser that resolves external entities can read files. |
 | 7 | Someone Else's Receipt | IDOR | One receipt has a secret note. Try ids nobody told you about. |
-| 8 | Four Little Numbers | Weak Crypto | Password resets use a 4-digit token. Brute force is an option. |
+| 8 | Four Little Numbers | Weak Crypto | Password resets use a 4-digit token derived from the email address. Brute force is one option; working out the derivation is the other. |
 | 9 | Open Book | Info Disclosure | The debug endpoint spills everything, including one quest. |
 | 10 | Full Send | RCE | If you can run code, read the flag file in `/app/files`. |
 

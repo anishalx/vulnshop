@@ -9,13 +9,14 @@ import pickle
 import base64
 import jwt
 import requests
-from datetime import datetime, timedelta
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from flask import Flask, render_template, render_template_string, request, session, redirect, url_for, send_file, jsonify
 from lxml import etree
 
-from flags_data import BY_SLUG, FLAGS
+from flags_data import BY_SLUG, FLAG_ROWS, derive_reset_token, flag_hash
 
 app = Flask(__name__)
 # Intentionally weak default; override with SECRET_KEY env var in production
@@ -37,15 +38,40 @@ JWT_SECRET = 'jwt-secret-key-hardcoded'
 
 
 def get_db():
+    """Open a connection. Always wrap in `closing()` - several endpoints raise
+    mid-query by design (that is the SQL injection tell), and a bare
+    conn.close() after the query would never run on those paths."""
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
 
+def req_data():
+    """Read params from a form or JSON body, whichever the client sent.
+
+    `request.json` *raises* UnsupportedMediaType on non-JSON requests in
+    Flask 2.3+, so the old `request.form.get(x) or request.json.get(x)` idiom
+    turned every form-encoded POST into a 415 instead of reaching the route.
+    """
+    if request.form:
+        return request.form
+    return request.get_json(silent=True) or {}
+
+
 def init_db():
+    """Create any missing tables and backfill quest data.
+
+    seed.py normally does all of this; this is the safety net for someone
+    running `python app.py` directly, so it has to cover every table seed.py
+    creates - including reset_tokens.
+    """
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     FILES_DIR.mkdir(parents=True, exist_ok=True)
-    conn = get_db()
+    with closing(get_db()) as conn:
+        _init_schema(conn)
+
+
+def _init_schema(conn):
     conn.executescript("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -82,7 +108,7 @@ def init_db():
             name TEXT NOT NULL,
             category TEXT NOT NULL,
             hint TEXT NOT NULL,
-            flag TEXT NOT NULL
+            flag_hash TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS submissions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -91,6 +117,10 @@ def init_db():
             submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(player, flag_id),
             FOREIGN KEY (flag_id) REFERENCES flags(id)
+        );
+        CREATE TABLE IF NOT EXISTS reset_tokens (
+            email TEXT PRIMARY KEY,
+            token TEXT NOT NULL
         );
     """)
 
@@ -110,12 +140,14 @@ def init_db():
     except Exception:
         pass
 
-    # Safety net: ensure quest flags exist even if seed.py didn't run
-    if conn.execute('SELECT COUNT(*) as c FROM flags').fetchone()['c'] == 0:
-        conn.executemany(
-            'INSERT INTO flags (slug, name, category, hint, flag) VALUES (?, ?, ?, ?, ?)',
-            [(f['slug'], f['name'], f['category'], f['hint'], f['flag']) for f in FLAGS]
-        )
+    # Backfill quest data if seed.py never ran. Each statement is idempotent
+    # on its own, so a partially seeded DB still ends up complete.
+    conn.executemany(
+        'INSERT OR IGNORE INTO flags (slug, name, category, hint, flag_hash)'
+        ' VALUES (?, ?, ?, ?, ?)',
+        FLAG_ROWS
+    )
+    if conn.execute('SELECT COUNT(*) as c FROM secrets').fetchone()['c'] == 0:
         conn.executemany(
             'INSERT INTO secrets (name, value) VALUES (?, ?)',
             [
@@ -123,9 +155,12 @@ def init_db():
                 ('admin_password_hint', 'admin123'),
             ]
         )
+    conn.execute(
+        'INSERT OR IGNORE INTO reset_tokens (email, token) VALUES (?, ?)',
+        ('admin@vulnshop.local', derive_reset_token('admin@vulnshop.local'))
+    )
 
     conn.commit()
-    conn.close()
 
 
 PRODUCT_IMAGES = {
@@ -147,15 +182,13 @@ PRODUCT_IMAGES = {
 @app.context_processor
 def inject_stats():
     """Make counts and product images available to all templates."""
-    conn = get_db()
-    stats = {
-        'total_products': conn.execute('SELECT COUNT(*) as c FROM products').fetchone()['c'],
-        'total_users': conn.execute('SELECT COUNT(*) as c FROM users').fetchone()['c'],
-        'total_orders': conn.execute('SELECT COUNT(*) as c FROM orders').fetchone()['c'],
-        'product_images': PRODUCT_IMAGES,
-    }
-    conn.close()
-    return stats
+    with closing(get_db()) as conn:
+        return {
+            'total_products': conn.execute('SELECT COUNT(*) as c FROM products').fetchone()['c'],
+            'total_users': conn.execute('SELECT COUNT(*) as c FROM users').fetchone()['c'],
+            'total_orders': conn.execute('SELECT COUNT(*) as c FROM orders').fetchone()['c'],
+            'product_images': PRODUCT_IMAGES,
+        }
 
 
 def get_lab_entries():
@@ -218,30 +251,27 @@ def robots():
 
 @app.route('/')
 def index():
-    conn = get_db()
-    products = conn.execute('SELECT * FROM products LIMIT 8').fetchall()
-    conn.close()
+    with closing(get_db()) as conn:
+        products = conn.execute('SELECT * FROM products LIMIT 8').fetchall()
     return render_template('index.html', products=products, lab_entries=get_lab_entries())
 
 
 @app.route('/search')
 def search():
     q = request.args.get('q', '')
-    conn = get_db()
-    if q:
-        query = f"SELECT * FROM products WHERE name LIKE '%{q}%' OR description LIKE '%{q}%'"
-        products = conn.execute(query).fetchall()
-    else:
-        products = conn.execute('SELECT * FROM products').fetchall()
-    conn.close()
+    with closing(get_db()) as conn:
+        if q:
+            query = f"SELECT * FROM products WHERE name LIKE '%{q}%' OR description LIKE '%{q}%'"
+            products = conn.execute(query).fetchall()
+        else:
+            products = conn.execute('SELECT * FROM products').fetchall()
     return render_template('search.html', products=products, query=q)
 
 
 @app.route('/product/<int:product_id>')
 def product(product_id):
-    conn = get_db()
-    product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
-    conn.close()
+    with closing(get_db()) as conn:
+        product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
     if not product:
         return render_template('404.html',
                                heading='No such product',
@@ -325,37 +355,35 @@ def redirect_route():
 
 @app.route('/admin')
 def admin():
-    conn = get_db()
-    users = conn.execute('SELECT id, username, email, is_admin FROM users').fetchall()
-    orders = conn.execute('''
-        SELECT o.*, u.username, p.name as product_name
-        FROM orders o
-        JOIN users u ON o.user_id = u.id
-        JOIN products p ON o.product_id = p.id
-        ORDER BY o.id DESC
-        LIMIT 20
-    ''').fetchall()
-    stats = {
-        'users': conn.execute('SELECT COUNT(*) as c FROM users').fetchone()['c'],
-        'products': conn.execute('SELECT COUNT(*) as c FROM products').fetchone()['c'],
-        'orders': conn.execute('SELECT COUNT(*) as c FROM orders').fetchone()['c'],
-        'revenue': conn.execute('SELECT SUM(total) as sum FROM orders').fetchone()['sum'] or 0,
-    }
-    conn.close()
+    with closing(get_db()) as conn:
+        users = conn.execute('SELECT id, username, email, is_admin FROM users').fetchall()
+        orders = conn.execute('''
+            SELECT o.*, u.username, p.name as product_name
+            FROM orders o
+            JOIN users u ON o.user_id = u.id
+            JOIN products p ON o.product_id = p.id
+            ORDER BY o.id DESC
+            LIMIT 20
+        ''').fetchall()
+        stats = {
+            'users': conn.execute('SELECT COUNT(*) as c FROM users').fetchone()['c'],
+            'products': conn.execute('SELECT COUNT(*) as c FROM products').fetchone()['c'],
+            'orders': conn.execute('SELECT COUNT(*) as c FROM orders').fetchone()['c'],
+            'revenue': conn.execute('SELECT SUM(total) as sum FROM orders').fetchone()['sum'] or 0,
+        }
     return render_template('admin.html', users=users, orders=orders, stats=stats)
 
 
 @app.route('/api/orders/<int:order_id>')
 def api_order(order_id):
-    conn = get_db()
-    order = conn.execute('''
-        SELECT o.*, u.username, p.name as product_name
-        FROM orders o
-        JOIN users u ON o.user_id = u.id
-        JOIN products p ON o.product_id = p.id
-        WHERE o.id = ?
-    ''', (order_id,)).fetchone()
-    conn.close()
+    with closing(get_db()) as conn:
+        order = conn.execute('''
+            SELECT o.*, u.username, p.name as product_name
+            FROM orders o
+            JOIN users u ON o.user_id = u.id
+            JOIN products p ON o.product_id = p.id
+            WHERE o.id = ?
+        ''', (order_id,)).fetchone()
     if not order:
         return {'error': 'Not found'}, 404
     return dict(order)
@@ -378,12 +406,11 @@ def login():
     if request.method == 'POST':
         username = request.form.get('username')
         password = request.form.get('password')
-        conn = get_db()
-        user = conn.execute(
-            'SELECT * FROM users WHERE username = ? AND password = ?',
-            (username, password)
-        ).fetchone()
-        conn.close()
+        with closing(get_db()) as conn:
+            user = conn.execute(
+                'SELECT * FROM users WHERE username = ? AND password = ?',
+                (username, password)
+            ).fetchone()
         if user:
             session['user_id'] = user['id']
             session['username'] = user['username']
@@ -405,15 +432,14 @@ def orders():
         return redirect(url_for('login'))
 
     placed = request.args.get('placed')
-    conn = get_db()
-    user_orders = conn.execute('''
-        SELECT o.*, p.name as product_name
-        FROM orders o
-        JOIN products p ON o.product_id = p.id
-        WHERE o.user_id = ?
-        ORDER BY o.created_at DESC
-    ''', (session['user_id'],)).fetchall()
-    conn.close()
+    with closing(get_db()) as conn:
+        user_orders = conn.execute('''
+            SELECT o.*, p.name as product_name
+            FROM orders o
+            JOIN products p ON o.product_id = p.id
+            WHERE o.user_id = ?
+            ORDER BY o.created_at DESC
+        ''', (session['user_id'],)).fetchall()
 
     return render_template('orders.html', orders=user_orders, placed=placed)
 
@@ -426,20 +452,18 @@ def buy():
     product_id = request.form.get('product_id', type=int)
     quantity = request.form.get('quantity', 1, type=int)
 
-    conn = get_db()
-    product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
-    if not product:
-        conn.close()
-        return redirect(url_for('index'))
+    with closing(get_db()) as conn:
+        product = conn.execute('SELECT * FROM products WHERE id = ?', (product_id,)).fetchone()
+        if not product:
+            return redirect(url_for('index'))
 
-    total = product['price'] * quantity
-    cursor = conn.execute(
-        'INSERT INTO orders (user_id, product_id, quantity, total) VALUES (?, ?, ?, ?)',
-        (session['user_id'], product_id, quantity, total)
-    )
-    conn.commit()
-    order_id = cursor.lastrowid
-    conn.close()
+        total = product['price'] * quantity
+        cursor = conn.execute(
+            'INSERT INTO orders (user_id, product_id, quantity, total) VALUES (?, ?, ?, ?)',
+            (session['user_id'], product_id, quantity, total)
+        )
+        conn.commit()
+        order_id = cursor.lastrowid
 
     return redirect(url_for('orders', placed=order_id))
 
@@ -459,20 +483,16 @@ def boom():
 def list_users():
     """Endpoint that exposes user list with multiple injection points"""
     username = request.args.get('username', '')
-    search_type = request.args.get('type', 'name')
+    # SQL Injection: the column name is taken straight from the query string
+    search_type = request.args.get('type', 'username')
 
-    conn = get_db()
-    # SQL Injection: search_type not validated
-    if search_type not in ['username', 'email', 'id']:
-        search_type = 'username'
-
-    # SQL Injection: username concatenated directly
+    # SQL Injection: both the column and the value are concatenated in
     query = f"SELECT id, username, email FROM users WHERE {search_type} LIKE '%{username}%'"
-    try:
-        users = conn.execute(query).fetchall()
-    except:
-        users = []
-    conn.close()
+    with closing(get_db()) as conn:
+        try:
+            users = conn.execute(query).fetchall()
+        except sqlite3.Error as e:
+            return {'error': str(e), 'query': query}, 400
     return jsonify([dict(u) for u in users])
 
 
@@ -491,7 +511,7 @@ def get_user(user_id):
 @app.route('/api/fetch', methods=['POST'])
 def fetch_url():
     """SSRF vulnerability - fetches user-supplied URLs"""
-    url = request.form.get('url') or request.json.get('url')
+    url = req_data().get('url')
 
     if not url:
         return {'error': 'url parameter required'}, 400
@@ -512,7 +532,7 @@ def fetch_url():
 @app.route('/api/ldap-search', methods=['POST'])
 def ldap_search():
     """LDAP Injection vulnerability"""
-    username = request.form.get('username') or request.json.get('username')
+    username = req_data().get('username')
 
     if not username:
         return {'error': 'username required'}, 400
@@ -531,8 +551,9 @@ def ldap_search():
 @app.route('/api/generate-token', methods=['POST'])
 def generate_token():
     """JWT generation with weak secret and no algorithm verification"""
-    username = request.form.get('username') or request.json.get('username')
-    is_admin = request.form.get('is_admin') or request.json.get('is_admin', False)
+    data = req_data()
+    username = data.get('username')
+    is_admin = data.get('is_admin', False)
 
     if not username:
         return {'error': 'username required'}, 400
@@ -541,7 +562,7 @@ def generate_token():
     payload = {
         'username': username,
         'is_admin': is_admin,
-        'exp': datetime.now() + timedelta(hours=24)
+        'exp': datetime.now(timezone.utc) + timedelta(hours=24)
     }
 
     # Vulnerable: weak secret, no algorithm specification allows 'none' algo
@@ -552,7 +573,7 @@ def generate_token():
 @app.route('/api/verify-token', methods=['POST'])
 def verify_token():
     """JWT verification without proper algorithm validation"""
-    token = request.form.get('token') or request.json.get('token')
+    token = req_data().get('token')
 
     if not token:
         return {'error': 'token required'}, 400
@@ -573,7 +594,7 @@ def verify_token():
 @app.route('/api/register', methods=['POST'])
 def api_register():
     """Endpoint vulnerable to mass assignment"""
-    data = request.get_json() or {}
+    data = req_data()
 
     username = data.get('username')
     password = data.get('password')
@@ -583,25 +604,23 @@ def api_register():
     if not username or not password:
         return {'error': 'username and password required'}, 400
 
-    conn = get_db()
-    try:
-        # Mass assignment vulnerability: is_admin can be set by user
-        conn.execute(
-            'INSERT INTO users (username, password, email, is_admin) VALUES (?, ?, ?, ?)',
-            (username, password, email, is_admin)
-        )
-        conn.commit()
-        return {'success': True, 'username': username, 'is_admin': is_admin}
-    except sqlite3.IntegrityError:
-        return {'error': 'User already exists'}, 409
-    finally:
-        conn.close()
+    with closing(get_db()) as conn:
+        try:
+            # Mass assignment vulnerability: is_admin can be set by user
+            conn.execute(
+                'INSERT INTO users (username, password, email, is_admin) VALUES (?, ?, ?, ?)',
+                (username, password, email, is_admin)
+            )
+            conn.commit()
+            return {'success': True, 'username': username, 'is_admin': is_admin}
+        except sqlite3.IntegrityError:
+            return {'error': 'User already exists'}, 409
 
 
 @app.route('/api/deserialize', methods=['POST'])
 def deserialize_data():
     """Insecure deserialization with pickle"""
-    data = request.form.get('data') or request.json.get('data')
+    data = req_data().get('data')
 
     if not data:
         return {'error': 'data parameter required'}, 400
@@ -618,7 +637,7 @@ def deserialize_data():
 @app.route('/api/hash', methods=['POST'])
 def weak_hash():
     """Weak cryptography: uses MD5 for password hashing"""
-    password = request.form.get('password') or request.json.get('password')
+    password = req_data().get('password')
 
     if not password:
         return {'error': 'password required'}, 400
@@ -637,20 +656,28 @@ def weak_hash():
 
 @app.route('/api/reset-password', methods=['POST'])
 def reset_password():
-    """Weak random token generation"""
-    email = request.form.get('email') or request.json.get('email')
+    """Weak reset token: 4 digits, and deterministically derived from the
+    email address. Issues the *same* token /api/reset-verify will accept -
+    it is stored, not returned, the way a real reset email would work."""
+    email = req_data().get('email')
 
     if not email:
         return {'error': 'email required'}, 400
 
-    # Weak: predictable 4-digit token (10000 possibilities)
-    import random
-    token = str(random.randint(1000, 9999))
+    token = derive_reset_token(email)
+    with closing(get_db()) as conn:
+        conn.execute(
+            'INSERT INTO reset_tokens (email, token) VALUES (?, ?)'
+            ' ON CONFLICT(email) DO UPDATE SET token = excluded.token',
+            (email, token)
+        )
+        conn.commit()
 
     return {
         'email': email,
-        'reset_token': token,
-        'note': 'Token is predictable and short'
+        'sent': True,
+        'token_format': '4 digits (1000-9999), derived from the email address',
+        'note': 'Reset token sent to the address on file.'
     }
 
 
@@ -658,19 +685,19 @@ def reset_password():
 def reset_verify():
     """Checks a reset token against the stored one; leaks the quest flag
     when it matches admin's. The stored token is only 4 digits - brute force."""
-    email = request.form.get('email') or request.json.get('email')
-    token = request.form.get('token') or request.json.get('token')
+    data = req_data()
+    email = data.get('email')
+    token = data.get('token')
 
     if not email or not token:
         return {'error': 'email and token required'}, 400
 
-    conn = get_db()
-    row = conn.execute(
-        'SELECT token FROM reset_tokens WHERE email = ?', (email,)
-    ).fetchone()
-    conn.close()
+    with closing(get_db()) as conn:
+        row = conn.execute(
+            'SELECT token FROM reset_tokens WHERE email = ?', (email,)
+        ).fetchone()
 
-    if row and token == row['token']:
+    if row and str(token).strip() == row['token']:
         return {
             'valid': True,
             'flag': BY_SLUG['predictable_token']['flag'],
@@ -699,7 +726,7 @@ def list_files():
 def comments():
     """Stored XSS vulnerability via comments"""
     if request.method == 'POST':
-        comment = request.form.get('comment') or request.json.get('comment')
+        comment = req_data().get('comment')
         # No sanitization - stored XSS vulnerability
         return {
             'success': True,
@@ -719,9 +746,10 @@ def comments():
 @app.route('/api/login-api', methods=['POST'])
 def login_api():
     """API endpoint with weak authentication"""
-    username = request.form.get('username') or request.json.get('username')
-    password = request.form.get('password') or request.json.get('password')
-    api_key = request.form.get('api_key') or request.json.get('api_key')
+    data = req_data()
+    username = data.get('username')
+    password = data.get('password')
+    api_key = data.get('api_key')
 
     # Accept hardcoded API keys - vulnerability
     if api_key in API_KEYS:
@@ -780,6 +808,20 @@ def xxe_parser():
         return {'error': str(e)}, 400
 
 
+APP_ROOT = Path('/app')
+
+
+def _is_app_source(target: Path) -> bool:
+    """True if `target` resolves inside /app but outside /app/files."""
+    try:
+        resolved = Path(os.path.abspath(str(target)))
+    except Exception:
+        return False
+    if not resolved.is_relative_to(APP_ROOT):
+        return False
+    return not resolved.is_relative_to(FILES_DIR)
+
+
 @app.route('/api/file-upload', methods=['POST'])
 def file_upload():
     """Arbitrary file upload vulnerability"""
@@ -789,9 +831,15 @@ def file_upload():
     file = request.files['file']
     filename = request.form.get('filename') or file.filename
 
-    # No file type validation or path sanitization
+    # No file type validation and no path sanitization - traversal in the
+    # filename writes wherever it points. The one exception is the app's own
+    # source tree: overwriting app.py bricks the lab for every other tester
+    # and survives `docker restart`, so that single case is refused.
+    filepath = FILES_DIR / filename
+    if _is_app_source(filepath):
+        return {'error': 'Refused: would overwrite the running application'}, 403
+
     try:
-        filepath = FILES_DIR / filename
         file.save(str(filepath))
         return {
             'success': True,
@@ -806,10 +854,11 @@ def file_upload():
 @app.route('/api/proxy', methods=['POST'])
 def proxy():
     """Open proxy - forwards requests with headers"""
-    target_url = request.form.get('url') or request.json.get('url')
-    method = request.form.get('method', 'GET').upper()
-    headers = request.form.get('headers') or request.json.get('headers', {})
-    body = request.form.get('body') or request.json.get('body')
+    data = req_data()
+    target_url = data.get('url')
+    method = (data.get('method') or 'GET').upper()
+    headers = data.get('headers') or {}
+    body = data.get('body')
 
     if not target_url:
         return {'error': 'url required'}, 400
@@ -835,26 +884,24 @@ def proxy():
 @app.route('/api/sql-exec', methods=['POST'])
 def sql_exec():
     """Direct SQL execution endpoint"""
-    sql = request.form.get('sql') or request.json.get('sql')
+    sql = req_data().get('sql')
 
     if not sql:
         return {'error': 'sql parameter required'}, 400
 
-    conn = get_db()
-    try:
-        # Dangerous: executes arbitrary SQL
-        result = conn.execute(sql).fetchall()
-        return {'success': True, 'rows': [dict(r) for r in result]}
-    except Exception as e:
-        return {'error': str(e)}, 400
-    finally:
-        conn.close()
+    with closing(get_db()) as conn:
+        try:
+            # Dangerous: executes arbitrary SQL
+            result = conn.execute(sql).fetchall()
+            return {'success': True, 'rows': [dict(r) for r in result]}
+        except Exception as e:
+            return {'error': str(e)}, 400
 
 
 @app.route('/api/eval', methods=['POST'])
 def eval_code():
     """Code evaluation vulnerability"""
-    code = request.form.get('code') or request.json.get('code')
+    code = req_data().get('code')
 
     if not code:
         return {'error': 'code parameter required'}, 400
@@ -870,30 +917,21 @@ def eval_code():
 @app.route('/api/search-advanced', methods=['POST'])
 def search_advanced():
     """Multiple injection points in search"""
-    query = request.form.get('query') or request.json.get('query')
-    filter_type = request.form.get('filter') or request.json.get('filter', 'username')
-    sort = request.form.get('sort') or request.json.get('sort', 'asc')
+    data = req_data()
+    query = data.get('query', '')
+    filter_type = data.get('filter') or 'username'
+    sort = data.get('sort') or 'asc'
 
-    conn = get_db()
-
-    # SQL Injection in filter column
-    if filter_type not in ['username', 'email', 'id']:
-        filter_type = 'username'
-
-    # SQL Injection in sort parameter
-    if sort not in ['asc', 'desc']:
-        sort = 'asc'
-
-    # Multiple injection points: query, filter, sort
+    # Three injection points, none of them validated: the filter column, the
+    # search value, and the sort direction all land in the statement as-is.
     sql = f"SELECT * FROM users WHERE {filter_type} LIKE '%{query}%' ORDER BY {filter_type} {sort}"
 
-    try:
-        result = conn.execute(sql).fetchall()
-        return {'results': [dict(r) for r in result]}
-    except Exception as e:
-        return {'error': str(e)}, 400
-    finally:
-        conn.close()
+    with closing(get_db()) as conn:
+        try:
+            result = conn.execute(sql).fetchall()
+            return {'results': [dict(r) for r in result]}
+        except Exception as e:
+            return {'error': str(e), 'query': sql}, 400
 
 
 @app.route('/sitemap')
@@ -903,76 +941,70 @@ def sitemap():
 
 @app.route('/flags')
 def quests_page():
-    conn = get_db()
-    quests = conn.execute(
-        'SELECT slug, name, category, hint, id FROM flags ORDER BY id'
-    ).fetchall()
-    conn.close()
+    with closing(get_db()) as conn:
+        quests = conn.execute(
+            'SELECT slug, name, category, hint, id FROM flags ORDER BY id'
+        ).fetchall()
     return render_template('quests.html', quests=quests)
+
+
+LEADERBOARD_SQL = '''
+    SELECT s.player,
+           COUNT(DISTINCT s.flag_id) as flags_found,
+           MAX(s.submitted_at) as last_submission
+    FROM submissions s
+    GROUP BY s.player
+    ORDER BY flags_found DESC, last_submission ASC
+'''
 
 
 @app.route('/api/submit-flag', methods=['POST'])
 def submit_flag():
-    data = request.get_json(silent=True) or request.form
+    data = req_data()
     player = (data.get('player') or '').strip()[:40]
     flag = (data.get('flag') or '').strip()
 
     if not player or not flag:
         return {'valid': False, 'error': 'player and flag required'}, 400
 
-    conn = get_db()
-    row = conn.execute(
-        'SELECT id FROM flags WHERE flag = ?', (flag,)
-    ).fetchone()
-    if not row:
-        conn.close()
-        return {'valid': False, 'correct': False, 'error': 'Not a valid quest flag'}
+    with closing(get_db()) as conn:
+        # Compare digests - the plaintext flag is never stored in the DB, so
+        # dumping this table via SQLi yields hashes, not the board.
+        row = conn.execute(
+            'SELECT id FROM flags WHERE flag_hash = ?', (flag_hash(flag),)
+        ).fetchone()
+        if not row:
+            return {'valid': False, 'correct': False, 'error': 'Not a valid quest flag'}
 
-    try:
-        conn.execute(
-            'INSERT INTO submissions (player, flag_id) VALUES (?, ?)',
-            (player, row['id'])
-        )
-        conn.commit()
-        first = True
-    except sqlite3.IntegrityError:
-        first = False
+        try:
+            conn.execute(
+                'INSERT INTO submissions (player, flag_id) VALUES (?, ?)',
+                (player, row['id'])
+            )
+            conn.commit()
+            first = True
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            first = False
 
-    score = conn.execute(
-        'SELECT COUNT(*) as c FROM submissions WHERE player = ?', (player,)
-    ).fetchone()['c']
-    conn.close()
+        score = conn.execute(
+            'SELECT COUNT(*) as c FROM submissions WHERE player = ?', (player,)
+        ).fetchone()['c']
     return {'valid': True, 'correct': True, 'first': first, 'player_score': score}
 
 
 @app.route('/api/leaderboard')
 def api_leaderboard():
-    conn = get_db()
-    rows = conn.execute('''
-        SELECT s.player,
-               COUNT(DISTINCT s.flag_id) as flags_found,
-               MAX(s.submitted_at) as last_submission
-        FROM submissions s
-        GROUP BY s.player
-        ORDER BY flags_found DESC, last_submission ASC
-    ''').fetchall()
-    conn.close()
+    with closing(get_db()) as conn:
+        rows = conn.execute(LEADERBOARD_SQL).fetchall()
     return jsonify([dict(r) for r in rows])
 
 
 @app.route('/leaderboard')
 def leaderboard():
-    conn = get_db()
-    rows = conn.execute('''
-        SELECT s.player,
-               COUNT(DISTINCT s.flag_id) as flags_found,
-               MAX(s.submitted_at) as last_submission
-        FROM submissions s
-        GROUP BY s.player
-        ORDER BY flags_found DESC, last_submission ASC
-    ''').fetchall()
-    total = conn.execute('SELECT COUNT(*) as c FROM flags').fetchone()['c']
-    conn.close()
+    with closing(get_db()) as conn:
+        rows = conn.execute(LEADERBOARD_SQL).fetchall()
+        total = conn.execute('SELECT COUNT(*) as c FROM flags').fetchone()['c']
     return render_template('leaderboard.html', entries=rows, total=total)
 
 

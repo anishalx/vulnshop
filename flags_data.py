@@ -2,7 +2,21 @@
 
 Each quest flag must be obtained through the intended vulnerability -
 none of them are visible without exploiting something.
+
+Only the *hash* of each flag is ever written to the lab database. The SQL
+injection endpoints are real and can read any table, so storing plaintext
+flags in `flags` would hand over all ten at once and defeat quest mode.
+Plaintext lives here (and in the one endpoint that intentionally leaks each
+flag), never in a table an injected query can reach.
 """
+
+import hashlib
+
+
+def flag_hash(flag: str) -> str:
+    """Digest used to check submissions without storing the flag itself."""
+    return hashlib.sha256(flag.strip().encode()).hexdigest()
+
 
 FLAGS = [
     {
@@ -78,6 +92,23 @@ FLAGS = [
 ]
 
 BY_SLUG = {f['slug']: f for f in FLAGS}
+
+# Rows for the `flags` table: hint metadata is public, the flag itself is not.
+FLAG_ROWS = [
+    (f['slug'], f['name'], f['category'], f['hint'], flag_hash(f['flag']))
+    for f in FLAGS
+]
+
+
+def derive_reset_token(email: str) -> str:
+    """The 4-digit password-reset token, derived from the email address.
+
+    Intentionally weak: deterministic and only 9000 wide, so it falls to
+    either brute force or to noticing the derivation. This is the single
+    source of truth - seed.py and /api/reset-password must agree.
+    """
+    digest = hashlib.md5(email.strip().lower().encode()).hexdigest()
+    return str(int(digest, 16) % 9000 + 1000)
 
 # Files written by seed.py into /app/files - contents match the DB flags
 # exactly, so a successful exploit yields a submittable flag.

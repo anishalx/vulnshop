@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """Seed the VulnShop SQLite database with demo data."""
 
-import os
-import random
 import sqlite3
 import zipfile
 from pathlib import Path
 
-from flags_data import BY_SLUG, FLAGS, FLAG_FILES
+from flags_data import BY_SLUG, FLAG_FILES, FLAG_ROWS, derive_reset_token
 
 DB_PATH = Path('/data/vulnshop.db')
 FILES_DIR = Path('/app/files')
@@ -51,7 +49,7 @@ def seed():
             name TEXT NOT NULL,
             category TEXT NOT NULL,
             hint TEXT NOT NULL,
-            flag TEXT NOT NULL
+            flag_hash TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS submissions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -132,10 +130,12 @@ def seed():
         (11, 1, 1, 1, 0.00, BY_SLUG['idor_order']['flag'])
     )
 
-    # Quest flags + secrets table (SQLi quest)
+    # Quest metadata: hints are public, flags are stored hashed. The `secrets`
+    # table below deliberately holds ONE plaintext flag - that is the payoff
+    # for the SQL injection quest, not a leak of the whole board.
     conn.executemany(
-        'INSERT INTO flags (slug, name, category, hint, flag) VALUES (?, ?, ?, ?, ?)',
-        [(f['slug'], f['name'], f['category'], f['hint'], f['flag']) for f in FLAGS]
+        'INSERT INTO flags (slug, name, category, hint, flag_hash) VALUES (?, ?, ?, ?, ?)',
+        FLAG_ROWS
     )
     conn.executemany(
         'INSERT INTO secrets (name, value) VALUES (?, ?)',
@@ -148,7 +148,7 @@ def seed():
     conn.execute('DELETE FROM reset_tokens')
     conn.execute(
         'INSERT INTO reset_tokens (email, token) VALUES (?, ?)',
-        ('admin@vulnshop.local', f'{random.randint(1000, 9999)}')
+        ('admin@vulnshop.local', derive_reset_token('admin@vulnshop.local'))
     )
     conn.commit()
     conn.close()

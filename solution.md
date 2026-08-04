@@ -10,6 +10,11 @@
 All flags live in `flags_data.py`; `seed.py` plants them at container start.
 Fresh instance = new scoreboard.
 
+> The `flags` table stores only a **SHA-256 of each flag**, so dumping it via
+> SQL injection yields hashes, not the board. Each flag is only reachable
+> through its own vulnerability. Plaintext exists in `flags_data.py` and in
+> the single endpoint that intentionally leaks it.
+
 | # | Quest | Flag | How to get it |
 |---|-------|------|---------------|
 | 1 | Secret Stash | `VULNSHOP{sql_union_is_forever}` | `POST /api/sql-exec` → `SELECT * FROM secrets` (or UNION SQLi in `/api/users`) |
@@ -19,13 +24,13 @@ Fresh instance = new scoreboard.
 | 5 | Forged Badge | `VULNSHOP{jwt_none_is_done}` | Forge `none`-alg admin JWT, `GET /api/admin-flag?token=...` |
 | 6 | Entity Digestion | `VULNSHOP{external_entities_go_brrr}` | `POST /api/xxe` with `file:///app/files/xxe-flag.txt` |
 | 7 | Someone Else's Receipt | `VULNSHOP{your_receipt_is_mine}` | `GET /api/orders/11` — order 11 has the flag in `note` |
-| 8 | Four Little Numbers | `VULNSHOP{ten_k_tries_is_nothing}` | Brute force 1000–9999 against `POST /api/reset-verify` with `email=admin@vulnshop.local` (token seeded in `reset_tokens` table) |
+| 8 | Four Little Numbers | `VULNSHOP{ten_k_tries_is_nothing}` | Two ways against `POST /api/reset-verify` with `email=admin@vulnshop.local`: brute force 1000–9999, or derive it — the token is `int(md5(email), 16) % 9000 + 1000`, which `/api/reset-password` advertises as "derived from the email address" |
 | 9 | Open Book | `VULNSHOP{info_leaks_are_free}` | `GET /api/debug` → `quest_flag` field |
 | 10 | Full Send | `VULNSHOP{code_exec_with_a_smile}` | `POST /api/eval` → `open("/app/files/rce-flag.txt").read()` (or ping injection `cat /app/files/rce-flag.txt`) |
 
 ### Leaderboard mechanics
 
-- `POST /api/submit-flag` `{player, flag}` — validates against `flags` table, first find per player per flag wins the point (`UNIQUE(player, flag_id)`)
+- `POST /api/submit-flag` `{player, flag}` — hashes the submission and matches it against `flags.flag_hash`; first find per player per flag wins the point (`UNIQUE(player, flag_id)`). Accepts JSON or form-encoded bodies.
 - `GET /api/leaderboard` — JSON standings: score = distinct flags, ties broken by earliest last submission
 - `GET /leaderboard` — HTML standings page
 - `GET /flags` — quest board with hints (safe to show participants)
