@@ -1,42 +1,65 @@
 {% extends "base.html" %}
 {% from "macros.html" import product_card, lab_link %}
 
-{% block title %}VulnShop — merch for people who read the source{% endblock %}
+{% block title %}VulnShop — the market that trusts everyone{% endblock %}
 
 {% block content %}
 <div class="wrap">
 
     <section class="hero">
         <div>
-            <p class="eyebrow">Shop floor · open · no code review</p>
-            <h1>Everything here is for sale. <em>Including the flaws.</em></h1>
+            <p class="eyebrow">Night market · est. never · audited never</p>
+            <h1>Every stall is open. <em>Every input is trusted.</em> <s>What could go wrong.</s></h1>
             <p class="hero__lede">
-                {{ total_products }} pieces of security merch, sold by a storefront that trusts every
-                input it is handed. The back room has every deliberate defect laid out with a form to
-                reproduce it — no README required.
+                {{ total_products }} pieces of security merch, sold by a storefront that concatenates,
+                deserializes, fetches and <code>eval()</code>s whatever it is handed. The back room
+                lays out each defect with a working payload — point your scanner at us and watch it light up.
             </p>
             <div class="hero__cta">
-                <a class="btn" href="/search">Browse the shop</a>
+                <a class="btn" href="/search">Browse the stalls</a>
                 <a class="btn btn--ghost" href="/sitemap">Open the security lab</a>
+                <a class="btn btn--accent" href="/api/docs">Swagger docs</a>
+            </div>
+            <div class="hero__badges">
+                <span class="sev sev--critical">85+ live flaws</span>
+                <span class="sev sev--high">RCE × 9</span>
+                <span class="sev sev--high">SQLi × 8</span>
+                <span class="sev sev--medium">SSRF × 9</span>
+                <span class="sev sev--low">0 patches shipped</span>
             </div>
         </div>
 
-        <aside class="receipt" aria-label="What this range stocks">
-            <div class="receipt__head">In stock today</div>
-            <ul>
-                <li><b>Scanner-detectable defects</b><span class="dots"></span><b>11</b></li>
-                <li><span>Manual-only demos</span><span class="dots"></span><b>4</b></li>
-                <li><span>Products on the shelf</span><span class="dots"></span><b>{{ total_products }}</b></li>
-                <li><span>Accounts, passwords in plaintext</span><span class="dots"></span><b>{{ total_users }}</b></li>
-                <li><span>Orders anyone can read</span><span class="dots"></span><b>{{ total_orders }}</b></li>
-            </ul>
-            <div class="receipt__total"><span>Patches shipped</span><span>0</span></div>
-        </aside>
+        <div class="terminal" aria-label="Live exploit demo">
+            <div class="term__head"><span class="dots"><i></i><i></i><i></i></span> attacker@night-market — zsh</div>
+            <div class="term__body"><div><span class="p">$ </span><span class="c">curl '…/fetch?url=file:///etc/passwd'</span></div><div class="o">{"status": 200, "content": "root:x:0:0:…"}</div><div><span class="p">$ </span><span class="c">curl '…/api/blind?id=1 AND SLEEP(5)--+-'</span></div><div class="o"># …5.01s later… [{"id": 1, …}] <span class="k">← timing oracle</span></div><div><span class="p">$ </span><span class="c">curl '…/api/exec?cmd=id'</span></div><div class="o">uid=33(www-data)… <span class="k">← yes, really</span></div><div><span class="p">$ </span><span class="term__cursor"></span></div></div>
+        </div>
+    </section>
+
+    <div class="statbar" aria-label="Market statistics">
+        <div><b class="hot">85+</b><span>Live vulnerabilities</span></div>
+        <div><b class="cool">{{ total_products }}</b><span>Products on the shelf</span></div>
+        <div><b>{{ total_users }}</b><span>Accounts, plaintext passwords</span></div>
+        <div><b>{{ total_orders }}</b><span>Orders anyone can read</span></div>
+    </div>
+
+    <section class="section">
+        <div class="section__head">
+            <h2>Pick your poison</h2>
+            <a class="link" href="/sitemap">All 85+ in the lab →</a>
+        </div>
+        <div class="catgrid">
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S1</span><div><h3>Injection</h3><p>SQLi ×8, CMDi, XXE, XPath, LDAP, SSI, SSTI</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S2</span><div><h3>SSRF &amp; redirects</h3><p>9 fetch sinks, metadata, filter bypass, OAuth theft</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S3</span><div><h3>Broken access</h3><p>IDOR, mass assignment, open admin, force-browse</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S4</span><div><h3>Broken auth</h3><p>JWT none/kid, enum, 2FA, juggling, weak tokens</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S5</span><div><h3>XSS &amp; CSRF</h3><p>Reflected, stored, JSONP, DOM, GET state changes</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S6</span><div><h3>Exposure &amp; RCE</h3><p>.env, db dumps, .git, eval, yaml, console, upload</p></div><span class="cat-card__arrow">→</span></a>
+        </div>
     </section>
 
     <section class="section">
         <div class="section__head">
-            <h2>On the shelf</h2>
+            <h2>On the shelf tonight</h2>
             <a class="link" href="/search">See all {{ total_products }} products →</a>
         </div>
         <div class="grid grid--products">

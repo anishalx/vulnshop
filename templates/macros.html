@@ -7,9 +7,10 @@
         {% if img_url %}
         <img class="prod__img" src="{{ img_url }}" alt="{{ p.name }}" loading="lazy">
         {% endif %}
+        <span class="prod__tag">0-day included</span>
     </div>
     <div class="prod__body">
-        <span class="prod__sku">VS-{{ '%03d'|format(p.id) }}</span>
+        <span class="prod__sku">VS-{{ '%03d'|format(p.id) }} · ★★★★★ (5, unverified)</span>
         <span class="prod__name">{{ p.name }}</span>
         <span class="prod__desc">{{ p.description }}</span>
         <span class="prod__foot">

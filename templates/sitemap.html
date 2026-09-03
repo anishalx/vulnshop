@@ -12,7 +12,7 @@
         </div>
 
         <p class="eyebrow">Security lab</p>
-        <h1>30+ vulnerabilities · indexed and runnable</h1>
+        <h1>85+ vulnerabilities · indexed and runnable</h1>
         <p class="lede">
             Click any link to see the vulnerable endpoint. Use the forms below to fire a payload — responses come back on the same page.
         </p>
@@ -20,7 +20,7 @@
 
     <section class="section">
         <div class="section__head">
-            <h3 style="margin: 0;">Web vulnerabilities (11 auto-detected by scanners)</h3>
+            <h3 style="margin: 0;">Web vulnerabilities (scanner-detectable)</h3>
         </div>
 
         <div class="grid grid--lab">
@@ -160,6 +160,199 @@
                     <input id="ldap" type="text" value="admin*" placeholder="Try: admin* or *)(&amp;">
                     <button class="btn btn--sm" type="submit">Search</button>
                 </form>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">SSRF · LFI/RFI · RCE · Redirects (GET, scanner-friendly)</h3>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>SSRF (GET, any URL)</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/fetch?url=</code> (aliases: <code>/image</code>, <code>/avatar</code>, <code>/preview</code>, <code>/thumbnail</code>, <code>/proxy</code>, <code>/api/ssrf</code>) fetches any URL with no allowlist. Supports <code>file://</code> and cloud metadata <code>169.254.169.254</code>.
+                </p>
+                <a class="lab-card__path" href="/fetch?url=http://127.0.0.1:5000/health">/fetch?url=http://127.0.0.1:5000/health</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="ssrfget">URL</label>
+                    <input id="ssrfget" type="text" value="http://169.254.169.254/latest/meta-data/" placeholder="Try: http://169.254.169.254/latest/meta-data/">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/fetch?url=' + encodeURIComponent(document.getElementById('ssrfget').value))">Fetch</button>
+                </form>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>LFI / RFI</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/page?page=</code> (aliases <code>/view?file=</code>, <code>/include?file=</code>, <code>/template?template=</code>) reads local files with <code>..</code> allowed and fetches <code>http(s)</code> refs remotely.
+                </p>
+                <a class="lab-card__path" href="/page?page=readme.txt">/page?page=readme.txt</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="lfi">Path</label>
+                    <input id="lfi" type="text" value="/etc/passwd" placeholder="Try: /etc/passwd">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/page?page=' + encodeURIComponent(document.getElementById('lfi').value))">Read</button>
+                </form>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>RCE (GET command exec)</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/exec?cmd=</code> (aliases <code>/run</code>, <code>/shell</code>) passes <code>cmd</code> straight to the shell.
+                </p>
+                <a class="lab-card__path" href="/api/exec?cmd=id">/api/exec?cmd=id</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="rce">Command</label>
+                    <input id="rce" type="text" value="id" placeholder="Try: id">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/exec?cmd=' + encodeURIComponent(document.getElementById('rce').value))">Run</button>
+                </form>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Reflected XSS (raw)</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/reflect?input=</code> echoes HTML with no escaping. <code>/dom?xss=</code> sinks it into <code>innerHTML</code> plus an <code>eval()</code> sink.
+                </p>
+                <a class="lab-card__path" href="/reflect?input=%3Cscript%3Ealert(1)%3C%2Fscript%3E">/reflect?input=&lt;script&gt;alert(1)</a>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Open Redirects + CSRF-GET</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/go?url=</code>, <code>/out?next=</code>, <code>/r?u=</code> redirect anywhere. <code>/change-password?user=&amp;password=</code>, <code>/promote?user=</code>, <code>/transfer?to=&amp;amount=</code> change state via GET with no CSRF token.
+                </p>
+                <a class="lab-card__path" href="/go?url=https://example.com">/go?url=https://example.com</a>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Disclosure &amp; GraphQL</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/graphql</code> has introspection on and dumps users with no auth. Also: <code>/actuator/env</code>, <code>/config.json</code>, <code>/.git/config</code>, <code>/server-status</code>, <code>/phpinfo.php</code>, <code>/api/env</code>.
+                </p>
+                <a class="lab-card__path" href="/graphql?query=%7Busers%7Bid%7D%7D">/graphql?query={users{id}}</a>
+            </article>
+
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section__head">
+            <h3 style="margin: 0;">Second wave — blind SQLi · filter bypasses · broken auth · backups</h3>
+            <span class="sev sev--critical">new</span>
+        </div>
+
+        <div class="grid grid--lab">
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Blind SQLi (time-based)</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/blind?id=</code> sleeps on <code>SLEEP()</code>/<code>BENCHMARK</code> — confirm injection with a stopwatch. <code>/api/track</code> does the same trick with your <code>X-Forwarded-For</code> header.
+                </p>
+                <a class="lab-card__path" href="/api/blind?id=1">/api/blind?id=1</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="blind">Payload</label>
+                    <input id="blind" type="text" value="1 AND SLEEP(5)--+-" placeholder="Try: 1 AND SLEEP(5)--+-">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/blind?id=' + encodeURIComponent(document.getElementById('blind').value))">Fire</button>
+                </form>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>SSRF filter bypass + open-redirect bypass</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/fetch2</code> blocks the literal <code>169.254.169.254</code>, then decodes decimal/hex IPs and fetches anyway. <code>/go2</code> blocks <code>http</code> but waves <code>//evil.com</code> through.
+                </p>
+                <a class="lab-card__path" href="/fetch2?url=http://127.0.0.1:5000/health">/fetch2?url=http://127.0.0.1:5000/health</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="bypass">Payload</label>
+                    <input id="bypass" type="text" value="http://2852039166/" placeholder="Try: http://2852039166/ (=127.0.0.1)">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/fetch2?url=' + encodeURIComponent(document.getElementById('bypass').value))">Fetch</button>
+                </form>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>HPP + JSONP XSS</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/hpp?user=a&amp;user=b</code> joins repeats into SQL. <code>/api/user-jsonp?callback=</code> reflects the callback as executable JavaScript.
+                </p>
+                <a class="lab-card__path" href="/api/user-jsonp?callback=showUser&id=1">/api/user-jsonp?callback=showUser&amp;id=1</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="jsonp">Callback</label>
+                    <input id="jsonp" type="text" value="alert(1)//" placeholder="Try: alert(1)//">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/user-jsonp?callback=' + encodeURIComponent(document.getElementById('jsonp').value) + '&id=1')">Fire</button>
+                </form>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Broken auth bundle</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/enumerate</code> tells you who exists, <code>/api/2fa</code> accepts <code>0000</code>, <code>/api/loose-login</code> falls to array passwords, and <code>/oauth/authorize</code> sends codes to any <code>redirect_uri</code>.
+                </p>
+                <a class="lab-card__path" href="/api/enumerate?username=admin">/api/enumerate?username=admin</a>
+                <form class="inline-form" target="_blank">
+                    <label class="sr-only" for="enum">Username</label>
+                    <input id="enum" type="text" value="admin" placeholder="Try: admin">
+                    <button class="btn btn--sm" type="button" onclick="window.open('/api/enumerate?username=' + encodeURIComponent(document.getElementById('enum').value))">Check</button>
+                </form>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Schema dump + backups + console</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/api/schema</code> hands sqlmap the table list. <code>/database.sql</code>, <code>/db.sqlite</code> and <code>/app.py.bak</code> leak everything. <code>/console</code> prints its own PIN, then runs your command.
+                </p>
+                <div style="display: flex; gap: .5rem; flex-wrap: wrap;">
+                    <a class="btn btn--sm" href="/api/schema">/api/schema</a>
+                    <a class="btn btn--sm" href="/database.sql">/database.sql</a>
+                    <a class="btn btn--sm" href="/console?pin=123-456-789&cmd=id">/console?cmd=id</a>
+                </div>
+            </article>
+
+            <article class="lab-card">
+                <div class="lab-card__top">
+                    <span class="badge badge--get">GET</span>
+                    <h3>Clickjacking + SSI + Zip Slip</h3>
+                </div>
+                <p class="lab-card__what">
+                    <code>/frame</code> changes email via a frameable GET link. <code>/api/ssi?msg=</code> evaluates <code>&lt;!--#exec cmd="id" --&gt;</code>. <code>/api/unzip</code> extracts <code>../</code> zip members outside the files dir.
+                </p>
+                <a class="lab-card__path" href="/frame">/frame (frame me)</a>
+                <p class="mute" style="font-size: .8rem;">Bookmarklet for friends: <a href="javascript:fetch('/api/env').then(r=>r.text()).then(alert)">steal-env.js ⤴</a> (yes, a javascript: URI — that's the finding)</p>
             </article>
 
         </div>
