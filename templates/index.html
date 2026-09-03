@@ -1,66 +1,66 @@
 {% extends "base.html" %}
 {% from "macros.html" import product_card, lab_link %}
 
-{% block title %}VulnShop — the market that trusts everyone{% endblock %}
+{% block title %}VulnShop — second-hand merch, first-hand mistakes{% endblock %}
 
 {% block content %}
 <div class="wrap">
 
     <section class="hero">
         <div>
-            <p class="eyebrow">Night market · est. never · audited never</p>
-            <h1>Every stall is open. <em>Every input is trusted.</em> <s>What could go wrong.</s></h1>
+            <p class="eyebrow">A practice shop · runs on 127.0.0.1 only</p>
+            <h1>A junk shop that trusts everything it's told.</h1>
             <p class="hero__lede">
-                {{ total_products }} pieces of security merch, sold by a storefront that concatenates,
-                deserializes, fetches and <code>eval()</code>s whatever it is handed. The back room
-                lays out each defect with a working payload — point your scanner at us and watch it light up.
+                {{ total_products }} things on the shelf. Search box builds SQL by hand,
+                the greeter page renders what you type as a template, and
+                <code>/api/exec?cmd=id</code> does exactly what it looks like.
+                It's all on purpose — point a scanner at it and take notes.
             </p>
             <div class="hero__cta">
-                <a class="btn" href="/search">Browse the stalls</a>
-                <a class="btn btn--ghost" href="/sitemap">Open the security lab</a>
-                <a class="btn btn--accent" href="/api/docs">Swagger docs</a>
+                <a class="btn" href="/search">Browse the shelf</a>
+                <a class="btn btn--ghost" href="/sitemap">See what's broken</a>
             </div>
-            <div class="hero__badges">
-                <span class="sev sev--critical">85+ live flaws</span>
-                <span class="sev sev--high">RCE × 9</span>
-                <span class="sev sev--high">SQLi × 8</span>
-                <span class="sev sev--medium">SSRF × 9</span>
-                <span class="sev sev--low">0 patches shipped</span>
-            </div>
+            <p class="mute mono mt-s" style="font-size:.76rem;">
+                Sign in as admin / admin123. Docs at <a href="/api/docs">/api/docs</a>.
+            </p>
         </div>
 
-        <div class="terminal" aria-label="Live exploit demo">
-            <div class="term__head"><span class="dots"><i></i><i></i><i></i></span> attacker@night-market — zsh</div>
-            <div class="term__body"><div><span class="p">$ </span><span class="c">curl '…/fetch?url=file:///etc/passwd'</span></div><div class="o">{"status": 200, "content": "root:x:0:0:…"}</div><div><span class="p">$ </span><span class="c">curl '…/api/blind?id=1 AND SLEEP(5)--+-'</span></div><div class="o"># …5.01s later… [{"id": 1, …}] <span class="k">← timing oracle</span></div><div><span class="p">$ </span><span class="c">curl '…/api/exec?cmd=id'</span></div><div class="o">uid=33(www-data)… <span class="k">← yes, really</span></div><div><span class="p">$ </span><span class="term__cursor"></span></div></div>
-        </div>
+        <aside class="receipt" aria-label="Shop ledger">
+            <div class="receipt__head">Shop ledger — tonight</div>
+            <ul>
+                <li><b>{{ total_products }}</b> items on the shelf <span class="dots"></span> <span>all for sale</span></li>
+                <li><b>{{ total_users }}</b> accounts <span class="dots"></span> <span>passwords in plaintext</span></li>
+                <li><b>{{ total_orders }}</b> orders <span class="dots"></span> <span>receipts are public</span></li>
+                <li>Back office <span class="dots"></span> <span><a href="/admin">no login needed</a></span></li>
+            </ul>
+            <div class="receipt__total"><span>Repairs done</span><span>0</span></div>
+        </aside>
     </section>
 
-    <div class="statbar" aria-label="Market statistics">
-        <div><b class="hot">85+</b><span>Live vulnerabilities</span></div>
-        <div><b class="cool">{{ total_products }}</b><span>Products on the shelf</span></div>
-        <div><b>{{ total_users }}</b><span>Accounts, plaintext passwords</span></div>
-        <div><b>{{ total_orders }}</b><span>Orders anyone can read</span></div>
+    <div class="statbar" aria-label="Counts">
+        <div><b class="hot">{{ total_orders }}</b><span>Orders placed</span></div>
+        <div><b class="cool">{{ total_products }}</b><span>Items for sale</span></div>
+        <div><b>{{ total_users }}</b><span>Accounts</span></div>
+        <div><b>0</b><span>Things fixed</span></div>
     </div>
 
     <section class="section">
         <div class="section__head">
-            <h2>Pick your poison</h2>
-            <a class="link" href="/sitemap">All 85+ in the lab →</a>
+            <h2>What's wrong with it</h2>
+            <a class="link" href="/sitemap">Full list →</a>
         </div>
         <div class="catgrid">
-            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S1</span><div><h3>Injection</h3><p>SQLi ×8, CMDi, XXE, XPath, LDAP, SSI, SSTI</p></div><span class="cat-card__arrow">→</span></a>
-            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S2</span><div><h3>SSRF &amp; redirects</h3><p>9 fetch sinks, metadata, filter bypass, OAuth theft</p></div><span class="cat-card__arrow">→</span></a>
-            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S3</span><div><h3>Broken access</h3><p>IDOR, mass assignment, open admin, force-browse</p></div><span class="cat-card__arrow">→</span></a>
-            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S4</span><div><h3>Broken auth</h3><p>JWT none/kid, enum, 2FA, juggling, weak tokens</p></div><span class="cat-card__arrow">→</span></a>
-            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S5</span><div><h3>XSS &amp; CSRF</h3><p>Reflected, stored, JSONP, DOM, GET state changes</p></div><span class="cat-card__arrow">→</span></a>
-            <a class="cat-card" href="/sitemap"><span class="cat-card__n">S6</span><div><h3>Exposure &amp; RCE</h3><p>.env, db dumps, .git, eval, yaml, console, upload</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">01</span><div><h3>Injection</h3><p>SQL, commands, XML, templates — the usual suspects.</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">02</span><div><h3>SSRF &amp; redirects</h3><p>It fetches whatever URL you hand it. Metadata included.</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">03</span><div><h3>Access &amp; auth</h3><p>Other people's orders, open admin, guessable logins.</p></div><span class="cat-card__arrow">→</span></a>
+            <a class="cat-card" href="/sitemap"><span class="cat-card__n">04</span><div><h3>XSS &amp; files</h3><p>Reflected, stored, uploads, backups left lying around.</p></div><span class="cat-card__arrow">→</span></a>
         </div>
     </section>
 
     <section class="section">
         <div class="section__head">
-            <h2>On the shelf tonight</h2>
-            <a class="link" href="/search">See all {{ total_products }} products →</a>
+            <h2>On the shelf</h2>
+            <a class="link" href="/search">All {{ total_products }} →</a>
         </div>
         <div class="grid grid--products">
             {% for p in products %}{{ product_card(p) }}{% endfor %}
@@ -69,26 +69,25 @@
 
     <section class="section threshold">
         <div class="threshold__tape" aria-hidden="true">
-            <span>Back room</span>
-            <div class="band"></div>
+            <span>From the back room</span>
         </div>
         <div class="section__head">
-            <h2>The security lab</h2>
-            <a class="link" href="/sitemap">Open the lab with working forms →</a>
+            <h2>A few loose floorboards</h2>
+            <a class="link" href="/sitemap">Try them in the lab →</a>
         </div>
-        <p class="hero__lede" style="margin-bottom: 1.25rem;">
-            Each card is a real weakness in this app, reachable from the URL shown. Nothing here is
-            simulated — the shop genuinely runs the input you give it.
+        <p class="lede" style="margin-bottom: 1.25rem;">
+            These go somewhere real. The search box runs your words as SQL,
+            <code>/greet?name={{ '{{7*7}}' }}</code> answers 49, and
+            <code>/fetch?url=file:///etc/passwd</code> reads files. Nothing here is faked.
         </p>
         <div class="grid grid--lab">
             {% for entry in lab_entries %}{{ lab_link(entry) }}{% endfor %}
         </div>
         <div class="lab-note" style="margin-top: 1.25rem;">
             <div>
-                <strong>Sign in with <code>admin</code> / <code>admin123</code></strong> — the same
-                credentials sitting in <a href="/.env">/.env</a> and stored unhashed in the users table.
-                Placing an order gives you a receipt at <code>/api/orders/&lt;id&gt;</code>, which never
-                checks whose order it is.
+                Start with <code>admin</code> / <code>admin123</code> — same pair you'll find in
+                <a href="/.env">/.env</a>. Place an order, open its receipt at
+                <code>/api/orders/&lt;id&gt;</code>, then change the number.
             </div>
         </div>
     </section>

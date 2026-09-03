@@ -4,7 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update -o Acquire::Retries=3 \
+    && apt-get install -y --no-install-recommends --fix-missing \
     iputils-ping \
     curl \
     && rm -rf /var/lib/apt/lists/*

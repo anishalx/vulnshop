@@ -1,16 +1,16 @@
-{# Shared building blocks: a shelf item, and a back-room label. #}
+{# Shelf ticket + back-room label. Plain by design. #}
 
 {% macro product_card(p) %}
 {% set img_url = p.image_url if p.image_url is defined and p.image_url else (product_images[p.id] if product_images and p.id in product_images else '') %}
 <a class="prod" href="/product/{{ p.id }}">
     <div class="prod__art art art-{{ p.id % 6 }}" aria-hidden="true">
         {% if img_url %}
-        <img class="prod__img" src="{{ img_url }}" alt="{{ p.name }}" loading="lazy">
+        <img class="prod__img" src="{{ img_url }}" alt="" loading="lazy">
         {% endif %}
-        <span class="prod__tag">0-day included</span>
+        <span class="prod__tag">as-is</span>
     </div>
     <div class="prod__body">
-        <span class="prod__sku">VS-{{ '%03d'|format(p.id) }} · ★★★★★ (5, unverified)</span>
+        <span class="prod__sku">No. {{ '%03d'|format(p.id) }}</span>
         <span class="prod__name">{{ p.name }}</span>
         <span class="prod__desc">{{ p.description }}</span>
         <span class="prod__foot">

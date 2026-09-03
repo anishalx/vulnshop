@@ -7,15 +7,15 @@
     <meta name="referrer" content="unsafe-url">
     <title>{% block title %}VulnShop{% endblock %}</title>
     <link rel="stylesheet" href="/static/vulnshop.css">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2300FF88'/><text x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='%2304120B'>VS</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23a93226'/><text x='16' y='22' font-family='monospace' font-size='14' font-weight='bold' text-anchor='middle' fill='white'>VS</text></svg>">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="notice">
     <div class="notice__in wrap">
-        <strong>Night market · practice range</strong>
-        <span>VulnShop breaks on purpose so scanners have something to find. Keep it on <code>127.0.0.1</code> — never put it on the internet.</span>
+        <strong>Local only</strong>
+        <span>This shop is broken on purpose for scanner practice. Keep it on <code>127.0.0.1</code> — don't put it online.</span>
     </div>
 </div>
 
@@ -24,13 +24,13 @@
         <a class="brand" href="/">
             <span class="brand__mark" aria-hidden="true">VS</span>
             <span class="brand__name">Vulnshop<span>.</span></span>
-            <span class="brand__tag">Merch for people who read the source</span>
+            <span class="brand__tag">second-hand merch, first-hand mistakes</span>
         </a>
 
         <form class="searchbar" method="GET" action="/search" role="search">
             <label class="sr-only" for="q">Search products</label>
             <input id="q" type="search" name="q" value="{{ query|default('', true) }}"
-                   placeholder="Search the stalls — try “mug”" autocomplete="off">
+                   placeholder="Search — try “mug”" autocomplete="off">
             <button type="submit">Search</button>
         </form>
 
@@ -38,28 +38,22 @@
             {% if session.username %}
                 <span class="who">{{ session.username }}{% if session.is_admin %} <span class="badge badge--admin">admin</span>{% endif %}</span>
                 <a href="/orders">Your orders</a>
-                <a class="btn btn--ghost btn--sm" href="/logout">Sign out</a>
+                <a href="/logout">Sign out</a>
             {% else %}
-                <a class="btn btn--ghost btn--sm" href="/login">Sign in</a>
+                <a href="/login">Sign in</a>
             {% endif %}
         </nav>
     </div>
 
     <nav class="shelfnav wrap" aria-label="Sections">
         <a href="/" {% if request.path == '/' %}aria-current="page"{% endif %}>Home</a>
-        <a href="/search?q=shirt" {% if request.path == '/search' %}aria-current="page"{% endif %}>Shop all</a>
+        <a href="/search" {% if request.path == '/search' %}aria-current="page"{% endif %}>Shop all</a>
         <a href="/orders" {% if request.path == '/orders' %}aria-current="page"{% endif %}>Orders</a>
         <a href="/admin" {% if request.path == '/admin' %}aria-current="page"{% endif %}>Back office</a>
-        <a href="/graphql?query={users{id}}" {% if request.path == '/graphql' %}aria-current="page"{% endif %}>GraphQL</a>
-        <a class="shelfnav__lab" href="/sitemap" {% if request.path == '/sitemap' %}aria-current="page"{% endif %}>Security lab</a>
-        <a class="shelfnav__lab" href="/flags" {% if request.path == '/flags' %}aria-current="page"{% endif %}>Quests</a>
+        <a href="/sitemap" {% if request.path == '/sitemap' %}aria-current="page"{% endif %}>Security lab</a>
+        <a href="/flags" {% if request.path == '/flags' %}aria-current="page"{% endif %}>Quests</a>
+        <a href="/leaderboard" {% if request.path == '/leaderboard' %}aria-current="page"{% endif %}>Standings</a>
     </nav>
-
-    <div class="ticker" aria-hidden="true">
-        <div class="ticker__track">
-            <span><b>85+ live flaws</b> · SQLi <i>blind + header + kid + HPP</i> · SSRF <i>file:// + metadata + filter bypass</i> · RCE <i>cmd + eval + yaml + SSI + console</i> · XSS <i>reflected + stored + JSONP + DOM</i> · IDOR <i>orders + users + apikeys</i> · auth <i>enum + 2FA + juggling + OAuth</i> · leaks <i>.env + db.sqlite + database.sql + .git</i> ·&nbsp;</span><span><b>85+ live flaws</b> · SQLi <i>blind + header + kid + HPP</i> · SSRF <i>file:// + metadata + filter bypass</i> · RCE <i>cmd + eval + yaml + SSI + console</i> · XSS <i>reflected + stored + JSONP + DOM</i> · IDOR <i>orders + users + apikeys</i> · auth <i>enum + 2FA + juggling + OAuth</i> · leaks <i>.env + db.sqlite + database.sql + .git</i> ·&nbsp;</span>
-        </div>
-    </div>
 </header>
 
 <main id="main">
@@ -73,57 +67,41 @@
                 <h4>Shop</h4>
                 <ul>
                     <li><a href="/">Home</a></li>
-                    <li><a href="/search?q=shirt">All products</a></li>
+                    <li><a href="/search">All products</a></li>
                     <li><a href="/orders">Your orders</a></li>
                     <li><a href="/login">Sign in</a></li>
                 </ul>
             </div>
             <div>
-                <h4>Staff</h4>
+                <h4>Back room</h4>
                 <ul>
                     <li><a href="/admin">Back office</a></li>
                     <li><a href="/sitemap">Security lab</a></li>
                     <li><a href="/flags">Quest board</a></li>
-                    <li><a href="/leaderboard">Leaderboard</a></li>
+                    <li><a href="/leaderboard">Standings</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Worth a look</h4>
+                <ul class="mono">
+                    <li><a href="/search?q=x%27+OR+%271%27%3D%271">SQLi example</a></li>
+                    <li><a href="/greet?name=guest">/greet</a></li>
+                    <li><a href="/api/exec?cmd=id">/api/exec?cmd=id</a></li>
+                    <li><a href="/graphql?query={users{id}}">/graphql</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Small print</h4>
+                <ul>
                     <li><a href="/health">Health check</a></li>
                     <li><a href="/robots.txt">robots.txt</a></li>
-                </ul>
-            </div>
-            <div>
-                <h4>Lab endpoints</h4>
-                <ul class="mono">
-                    <li><a href="/fetch?url=http://127.0.0.1:5000/health">/fetch?url=…</a></li>
-                    <li><a href="/api/blind?id=1">/api/blind?id=1</a></li>
-                    <li><a href="/api/exec?cmd=id">/api/exec?cmd=id</a></li>
-                    <li><a href="/page?page=readme.txt">/page?page=…</a></li>
-                    <li><a href="/graphql?query={users{id}}">/graphql</a></li>
-                    <li><a href="/console?pin=123-456-789&cmd=id">/console</a></li>
-                </ul>
-            </div>
-            <div>
-                <h4>Left lying around</h4>
-                <ul class="mono">
-                    <li><a href="/admin">/admin</a></li>
-                    <li><a href="/.env">/.env</a></li>
-                    <li><a href="/database.sql">/database.sql</a></li>
-                    <li><a href="/db.sqlite">/db.sqlite</a></li>
-                    <li><a href="/backup.zip">/backup.zip</a></li>
-                    <li><a href="/boom">/boom</a></li>
-                </ul>
-            </div>
-            <div>
-                <h4>Friends of the market</h4>
-                <ul class="mono">
-                    <!-- No rel="noopener": tabnabbing demo, window.opener stays reachable -->
-                    <li><a href="https://example.com/partner" target="_blank">Partner stall ↗</a></li>
-                    <li><a href="https://example.com/reviews" target="_blank">Wall of reviews ↗</a></li>
-                    <li><a href="/go?url=https://example.com">leave via open redirect</a></li>
+                    <li><a href="/api/docs">API docs</a></li>
                 </ul>
             </div>
         </div>
-        <div class="foot__warn">WARNING: intentionally vulnerable — every input on this page is trusted, logged, or executed. Do not deploy publicly.</div>
+        <div class="foot__warn">Intentionally vulnerable — everything typed here is trusted, logged, or run. Local use only.</div>
         <div class="foot__legal">
-            <span>VulnShop — a deliberately broken storefront for TraceON workshops.</span>
+            <span>VulnShop — a broken little storefront for workshops.</span>
             <span class="mono">Tear down with <code>docker compose down -v</code></span>
         </div>
     </div>
