@@ -1,0 +1,11 @@
+# Local-only override for hosts with a broken docker bridge
+# (containers get "No route to host" / DNS failure on deb.debian.org).
+# Auto-loaded by plain `docker compose up` / `docker compose build` in this
+# directory. Dokploy deploys with `docker compose -f ./docker-compose.yml`,
+# which does NOT load this file, so deploys keep bridge mode and Dokploy's
+# injected networks (mutually exclusive with `network_mode: host`).
+services:
+  vulnshop:
+    # With host networking, `ports:` is incompatible and must be cleared.
+    network_mode: host
+    ports: !reset []

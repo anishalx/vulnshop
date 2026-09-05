@@ -2,23 +2,22 @@ services:
   vulnshop:
     build:
       context: .
-      # NOTE: this host's default docker bridge has no external route
-      # (containers get "No route to host" / DNS failure on deb.debian.org).
-      # Building via host network uses the host's working DNS instead.
+      # Build via host network: helps on hosts whose default docker bridge
+      # has no external route/DNS (apt-get would fail with
+      # "Temporary failure resolving 'deb.debian.org'"). Build-time only,
+      # does not affect runtime networking, safe for Dokploy.
       network: host
     container_name: vulnshop
-    # NOTE: runtime also uses host network because the bridge is broken
-    # (no DNS, no outbound). With network_mode: host, `ports:` is
-    # incompatible and must be omitted - the app binds 0.0.0.0:5000 directly.
-    # To revert to bridge once iptables/bridge is fixed:
-    #   1. remove `network_mode: host`
-    #   2. uncomment `ports:`
-    network_mode: host
-    # ports:
-    #   # Exposed on LAN for lab use (VM IP:5000). This app is intentionally
-    #   # vulnerable - do NOT publish to the public internet without a reverse
-    #   # proxy / access control in front of it.
-    #   - "0.0.0.0:5000:5000"
+    # Bridge mode (Dokploy-compatible). Dokploy injects its own `networks:`
+    # at deploy time, which is mutually exclusive with `network_mode: host`,
+    # so host mode must NOT live here. Local hosts with a broken bridge can
+    # opt into host networking via docker-compose.override.yml (auto-loaded
+    # by plain `docker compose up`, ignored by Dokploy's `-f` invocation).
+    ports:
+      # Exposed on LAN for lab use (VM IP:5000). This app is intentionally
+      # vulnerable - do NOT publish to the public internet without a reverse
+      # proxy / access control in front of it.
+      - "0.0.0.0:5000:5000"
     restart: unless-stopped
     environment:
       - PYTHONUNBUFFERED=1
